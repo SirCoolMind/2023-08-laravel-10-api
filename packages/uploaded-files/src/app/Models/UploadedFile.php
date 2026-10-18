@@ -8,14 +8,13 @@ use Illuminate\Support\Collection;
 use Intervention\Image\Drivers\Gd\Encoders\JpegEncoder;
 use Intervention\Image\Drivers\Gd\Encoders\PngEncoder;
 use Intervention\Image\Drivers\Gd\Encoders\WebpEncoder;
-use Intervention\Image\ImageManager;
 use Intervention\Image\Laravel\Facades\Image;
 
 class UploadedFile extends Model
 {
     use SoftDeletes;
 
-    const FILE_SIZE_LIMIT = '5242880'; //5MB
+    const FILE_SIZE_LIMIT = '5242880'; // 5MB
 
     protected $fillable = [
         'filename',
@@ -46,12 +45,11 @@ class UploadedFile extends Model
      *
      * If the model or files are missing, the method logs an error and returns early.
      *
-     * @param Model|null                                        $model                The model to associate the uploaded file(s) with.
-     * @param string|null                                       $type                 A type or category identifier for the file(s), e.g. image, document, etc.
-     * @param \Illuminate\Http\UploadedFile|UploadedFile[]|null $files                A single UploadedFile instance or an array of them.
-     * @param array|null                                        $resizeTarget         Resize image size ([120,120])
-     * @param int                                               $imageQualityCompress Image compression quality (1–100) for images. Default is 75.
-     *
+     * @param  Model|null  $model  The model to associate the uploaded file(s) with.
+     * @param  string|null  $type  A type or category identifier for the file(s), e.g. image, document, etc.
+     * @param  \Illuminate\Http\UploadedFile|UploadedFile[]|null  $files  A single UploadedFile instance or an array of them.
+     * @param  array|null  $resizeTarget  Resize image size ([120,120])
+     * @param  int  $imageQualityCompress  Image compression quality (1–100) for images. Default is 75.
      * @return void
      */
     public static function store(?Model $model = null, ?string $type = null, \Illuminate\Http\UploadedFile|array|null $files = null, ?array $resizeTarget = null, int $imageQualityCompress = 75)
@@ -84,8 +82,8 @@ class UploadedFile extends Model
      * If file exists in system but not in request, remove it.
      * If nothing inside request, remove all.
      *
-     * @param Collection $uploadedFiles Collection of uploaded file models
-     * @param array|null $existingFiles Input from the request
+     * @param  Collection  $uploadedFiles  Collection of uploaded file models
+     * @param  array|null  $existingFiles  Input from the request
      */
     public static function syncFiles(Collection $uploadedFiles, ?array $existingFiles = null): void
     {
@@ -99,7 +97,8 @@ class UploadedFile extends Model
         }
 
         $existingFiles = collect($existingFiles)->filter(function ($image) {
-            return $image['is_available'] === 'true';
+            // Multipart forms send "true"/"false" strings, JSON clients send booleans.
+            return filter_var($image['is_available'] ?? false, FILTER_VALIDATE_BOOLEAN);
         });
 
         foreach ($uploadedFiles as $uploadedFile) {
@@ -117,12 +116,11 @@ class UploadedFile extends Model
     /**
      * Delete a single uploaded file from the storage disk and database.
      *
-     * @param \Illuminate\Database\Eloquent\Model $uploadedFile
-     *                                                          An Eloquent model instance representing the uploaded file. Must have a `path` attribute.
+     * @param  Model  $uploadedFile
+     *                               An Eloquent model instance representing the uploaded file. Must have a `path` attribute.
+     * @return void
      *
      * @throws \Exception If the provided model is invalid or deletion fails.
-     *
-     * @return void
      */
     public static function deleteFile($uploadedFile)
     {
@@ -183,9 +181,9 @@ class UploadedFile extends Model
                 $extension = strtolower($file->getClientOriginalExtension());
                 $encoder = match ($extension) {
                     'jpg', 'jpeg' => new JpegEncoder($imageQualityCompress),  // JPEG compression
-                    'png'   => new PngEncoder(),
-                    'webp'  => new WebpEncoder($imageQualityCompress),  // WebP compression
-                    default => new JpegEncoder($imageQualityCompress), // Default to JPEG
+                    'png'         => new PngEncoder(),
+                    'webp'        => new WebpEncoder($imageQualityCompress),  // WebP compression
+                    default       => new JpegEncoder($imageQualityCompress), // Default to JPEG
                 };
 
                 // Encode and store the image
@@ -223,8 +221,8 @@ class UploadedFile extends Model
 
     private static function resizeImage(\Illuminate\Http\UploadedFile $file, int $width, int $height): \Illuminate\Http\UploadedFile
     {
-        $image = ImageManager::imagick()
-            ->read($file->getPathname())
+        // Use the configured driver (config/image.php, GD) instead of requiring Imagick.
+        $image = Image::read($file->getPathname())
             ->cover($width, $height);
 
         $tempPath = sys_get_temp_dir().'/'.\Str::uuid().'.'.$file->getClientOriginalExtension();
