@@ -161,6 +161,7 @@ return [
          */
         \HafizRuslan\KpopCollection\KpopCollectionServiceProvider::class,
         \HafizRuslan\Finance\FinanceServiceProvider::class,
+        \HafizRuslan\WorkProject\WorkProjectServiceProvider::class,
         \SirCoolMind\UploadedFiles\UploadedFilesServiceProvider::class,
         App\Providers\BrevoMailServiceProvider::class,
 

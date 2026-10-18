@@ -15,6 +15,7 @@
         "laravel/passport": "^12.4",
         "laravel/tinker": "^2.8",
         "maatwebsite/excel": "^3.1",
+        "smalot/pdfparser": "^2.12",
         "spatie/laravel-backup": "^8.8"
     },
     "require-dev": {
@@ -36,6 +37,7 @@
             "Database\\Seeders\\": "database/seeders/",
             "HafizRuslan\\KpopCollection\\": "packages/kpop-collection/src/",
             "HafizRuslan\\Finance\\": "packages/finance/src/",
+            "HafizRuslan\\WorkProject\\": "packages/work-project/src/",
             "SirCoolMind\\UploadedFiles\\": "packages/uploaded-files/src/"
         }
     },
