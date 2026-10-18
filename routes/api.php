@@ -12,28 +12,22 @@ use Illuminate\Support\Facades\Route;
 | API Routes
 |--------------------------------------------------------------------------
 |
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "api" middleware group. Make something great!
+| Core routes. Each package (finance, kpop-collection, work-project,
+| uploaded-files) registers its own routes from its service provider.
 |
 */
 
-Route::middleware('auth:api')->get('/user', function (Request $request) {
-    return $request->user();
-});
-
-//Public route
+// Public
 Route::post('/login', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1'); // max 5 requests per minute per IP;
-// Route::post('/login-sanctum', [AuthController::class, 'loginSanctum']);
-// Route::post('/register', [AuthController::class, 'register']);
+    ->middleware('throttle:5,1'); // max 5 attempts per minute per IP
 
-//Protected route
-Route::group(['middleware' => ['auth:api']], function () {
+// Protected
+Route::middleware('auth:api')->group(function () {
+    Route::get('/user', fn (Request $request) => $request->user());
     Route::post('/logout', [AuthController::class, 'logout']);
 
     Route::prefix('user-setting')->group(function () {
-        Route::apiResource('account', UserSettingAccountController::class)->only(['update', 'index']);
+        Route::apiResource('account', UserSettingAccountController::class)->only(['index', 'update']);
     });
 
     Route::prefix('v1')->group(function () {

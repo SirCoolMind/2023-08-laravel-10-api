@@ -48,6 +48,11 @@ class User extends Authenticatable
         'password'          => 'hashed',
     ];
 
+    public function tasks()
+    {
+        return $this->hasMany(Task::class);
+    }
+
     public function profileImages()
     {
         return $this->morphMany(UploadedFile::class, 'model')

@@ -5,72 +5,45 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateUserSettingRequest;
 use App\Http\Resources\UserSettingAccountResource;
 use App\Models\User;
-use App\Traits\HttpResponses;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Request;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
 class UserSettingAccountController extends Controller
 {
-    use HttpResponses;
-
     public function index(Request $request)
     {
-        $user = \Auth::user();
-
         return response()->json([
-            'message' => __('Record successfuly retrieved.'),
-            'data'    => new UserSettingAccountResource($user),
+            'message' => __('Record successfully retrieved.'),
+            'data'    => new UserSettingAccountResource($request->user()),
         ]);
     }
 
     public function update(UpdateUserSettingRequest $request, $id)
     {
-        $request->validated($request->all());
+        $user = $request->user();
 
-        $user = \Auth::user();
-        if ($user->id != $id) {
-            return $this->error('', 'Unauthorized', 401);
+        if ((int) $user->id !== (int) $id) {
+            return response()->json(['message' => __('You can only update your own account.')], 403);
         }
 
         try {
-            \DB::beginTransaction();
+            DB::transaction(function () use ($request, $user) {
+                $user->update($request->safe()->only(['name', 'email']));
 
-            $user->update([
-                'name'     => $request->name,
-                'email'    => $request->email,
-            ]);
+                UploadedFile::syncFiles($user->profileImages, $request->input('profile_image'));
 
-            UploadedFile::syncFiles($user->profileImages, $request->input('profile_image'));
-
-            if ($request->hasFile('profile_image_upload')) {
-                UploadedFile::store($user, User::FileTypeProfileImage, $resizedFile, $targetSize = [120, 120], $imageQualityCompress = 90);
-            }
-
-            $user->refresh();
-            \DB::commit();
+                if ($request->hasFile('profile_image_upload')) {
+                    UploadedFile::store($user, User::FileTypeProfileImage, $request->file('profile_image_upload'), [120, 120], 90);
+                }
+            });
         } catch (\Throwable $th) {
-            \DB::rollback();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
+            return $this->serverError($th);
         }
 
         return response()->json([
             'message' => __('Record successfully updated.'),
-            'data'    => new UserSettingAccountResource($user),
-        ]);
-    }
-
-    public function logout()
-    {
-        Auth::user()->currentAccessToken()->delete();
-
-        return $this->success([
-            'message' => 'You have successfully been logged out.',
+            'data'    => new UserSettingAccountResource($user->refresh()),
         ]);
     }
 }

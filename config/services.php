@@ -31,4 +31,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Google AI Studio (Gemini), used to summarise work-project meeting notes.
+    'gemini' => [
+        'key'     => env('GOOGLE_AI_STUDIO_KEY'),
+        'model'   => env('GOOGLE_AI_STUDIO_MODEL', 'gemini-2.5-flash'),
+        'timeout' => env('GOOGLE_AI_STUDIO_TIMEOUT', 60),
+    ],
+
 ];

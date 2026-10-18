@@ -2,30 +2,30 @@
 
 namespace App\Http\Requests;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateUserSettingRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
+     * @return array<string, ValidationRule|array|string>
      */
     public function rules(): array
     {
+        $files = is_array($this->file('profile_image_upload'))
+            ? ['profile_image_upload.*' => ['image', 'max:2048']]
+            : ['profile_image_upload' => ['nullable', 'image', 'max:2048']];
+
         return [
-            'name'     => ['required', 'string', 'max:255'],
-            // 'email'    => ['required', 'string', 'max:255', 'unique:use
-            'profile_image_upload'   => ['nullable', 'array'],
-            'profile_image_upload.*' => ['file', 'image', 'max:2048'],
+            'name'  => ['required', 'string', 'max:255'],
+            'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->user()?->id)],
+            ...$files,
         ];
     }
 }

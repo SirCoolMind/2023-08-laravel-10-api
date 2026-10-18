@@ -9,13 +9,15 @@ use Illuminate\Http\Request;
 
 class CompleteTaskController extends Controller
 {
-    /**
-     * Handle the incoming request.
-     */
     public function __invoke(Request $request, Task $task)
     {
-        $task->is_completed = $request->is_completed;
-        $task->save();
+        $this->authorize('update', $task);
+
+        $validated = $request->validate([
+            'is_completed' => ['required', 'boolean'],
+        ]);
+
+        $task->update($validated);
 
         return TaskResource::make($task);
     }
