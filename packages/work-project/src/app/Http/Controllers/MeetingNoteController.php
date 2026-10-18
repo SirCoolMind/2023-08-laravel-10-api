@@ -15,8 +15,8 @@ class MeetingNoteController extends Controller
     // Keep the stored text (and the AI prompt) to a sane size.
     private const MAX_TEXT_LENGTH = 30000;
 
-    // Listing columns: the full extracted text is only returned by show().
-    private const LIST_COLUMNS = ['id', 'project_id', 'created_by', 'title', 'ai_summary', 'created_at', 'updated_at'];
+    // Listing columns: the full extracted text is only returned by show(). file_path stays hidden but drives has_file.
+    private const LIST_COLUMNS = ['id', 'project_id', 'created_by', 'title', 'ai_summary', 'file_path', 'created_at', 'updated_at'];
 
     public function index(Project $project)
     {

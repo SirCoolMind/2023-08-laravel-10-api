@@ -12,10 +12,13 @@ use HafizRuslan\Finance\app\Models\MoneyTransfer;
 use HafizRuslan\KpopCollection\app\Models\KpopEra;
 use HafizRuslan\KpopCollection\app\Models\KpopEraVersion;
 use HafizRuslan\KpopCollection\app\Models\KpopItem;
+use HafizRuslan\WorkProject\app\Models\MeetingNote;
 use HafizRuslan\WorkProject\app\Models\Project;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile as HttpUploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
@@ -45,6 +48,13 @@ class DemoSeeder extends Seeder
         ]);
 
         $client = app(ClientRepository::class)->createPasswordGrantClient(null, 'Demo Password Grant Client', 'http://localhost', 'users');
+
+        // Reseeding keeps working with the secret already in .env (the client is always id 1 after a fresh migrate).
+        if (($secret = config('auth.passport_password_client_secret')) && (string) $client->id === (string) config('auth.passport_password_client_id')) {
+            $client->forceFill(['secret' => $secret])->save();
+            $client->plainSecret = $secret;
+        }
+
         $this->command?->info("Password grant client: PASSPORT_PASSWORD_CLIENT_ID={$client->id} PASSPORT_PASSWORD_CLIENT_SECRET={$client->plainSecret}");
 
         // The real category list (owned by user 1).
@@ -61,14 +71,15 @@ class DemoSeeder extends Seeder
             ->mapWithKeys(fn ($name) => [$name => MoneyAccount::create(['name' => $name, 'user_id' => $user->id])]);
 
         $categories = MoneyCategory::with('subCategory')->get()->keyBy('name');
-        $start = now()->subDays(75)->startOfDay();
+        // Six full months plus the current one; the opening balances fall just before the dashboard trend.
+        $start = now()->subMonthsNoOverflow(6)->startOfMonth();
 
         // Monthly salary and bills.
         for ($month = $start->copy()->startOfMonth(); $month <= now(); $month->addMonth()) {
-            $this->transaction($user, $accounts['Maybank Savings'], $categories['Salary'], 6800_00, $month->copy()->day(25)->setTime(9, 0), 'Monthly salary');
-            $this->transaction($user, $accounts['CIMB Current'], $categories['Utility'], mt_rand(180_00, 260_00), $month->copy()->day(5)->setTime(20, 15), 'TNB electricity bill');
-            $this->transaction($user, $accounts['CIMB Current'], $categories['Utility'], 129_00, $month->copy()->day(7)->setTime(21, 0), 'Unifi fibre');
-            $this->transaction($user, $accounts['Maybank Savings'], $categories['Insurance'], 210_00, $month->copy()->day(10)->setTime(8, 30), 'Takaful medical card');
+            $this->pastTransaction($user, $accounts['Maybank Savings'], $categories['Salary'], 6800_00, $month->copy()->day(25)->setTime(9, 0), 'Monthly salary');
+            $this->pastTransaction($user, $accounts['CIMB Current'], $categories['Utility'], mt_rand(180_00, 260_00), $month->copy()->day(5)->setTime(20, 15), 'TNB electricity bill');
+            $this->pastTransaction($user, $accounts['CIMB Current'], $categories['Utility'], 129_00, $month->copy()->day(7)->setTime(21, 0), 'Unifi fibre');
+            $this->pastTransaction($user, $accounts['Maybank Savings'], $categories['Insurance'], 210_00, $month->copy()->day(10)->setTime(8, 30), 'Takaful medical card');
         }
 
         // Day to day spending.
@@ -116,6 +127,14 @@ class DemoSeeder extends Seeder
         foreach ($accounts as $account) {
             ProcessAccountBalance::dispatchSync($account->id, $start->toDateString());
         }
+    }
+
+    /**
+     * Recurring entries for the current month are only created once their day has come.
+     */
+    private function pastTransaction(User $user, MoneyAccount $account, MoneyCategory $category, int $cents, Carbon $date, string $description): ?MoneyTransaction
+    {
+        return $date->isFuture() ? null : $this->transaction($user, $account, $category, $cents, $date, $description);
     }
 
     private function transaction(User $user, MoneyAccount $account, MoneyCategory $category, int $cents, Carbon $date, string $description): MoneyTransaction
@@ -227,18 +246,38 @@ class DemoSeeder extends Seeder
 
         $white = imagecolorallocatealpha($image, 255, 255, 255, 30);
         imagefilledellipse($image, (int) ($width / 2), 200, 170, 170, $white);
-        $ink = imagecolorallocate($image, 40, 30, 70);
-        $initial = strtoupper($artist[0]);
-        imagestring($image, 5, (int) ($width / 2) - 4, 192, $initial, $ink);
-        $light = imagecolorallocate($image, 255, 255, 255);
-        imagestring($image, 5, 24, $height - 70, $artist, $light);
-        imagestring($image, 3, 24, $height - 46, $version, $light);
+        $this->scaledText($image, strtoupper($artist[0]), 8, (int) ($width / 2), 200, [40, 30, 70], true);
+        $this->scaledText($image, $artist, 3, 24, $height - 92, [255, 255, 255]);
+        $this->scaledText($image, $version, 2, 26, $height - 46, [255, 255, 255]);
 
         $path = tempnam(sys_get_temp_dir(), 'pc').'.jpg';
         imagejpeg($image, $path, 90);
         imagedestroy($image);
 
         return new HttpUploadedFile($path, str($artist.' '.$version)->slug().'.jpg', 'image/jpeg', null, true);
+    }
+
+    /**
+     * GD's built-in font is tiny; draw it on a small canvas and scale it up (no TTF file needed).
+     */
+    private function scaledText(\GdImage $image, string $text, int $scale, int $x, int $y, array $rgb, bool $centered = false): void
+    {
+        $font = 5;
+        $w = imagefontwidth($font) * strlen($text);
+        $h = imagefontheight($font);
+        $canvas = imagecreatetruecolor($w, $h);
+        imagesavealpha($canvas, true);
+        imagealphablending($canvas, false);
+        imagefill($canvas, 0, 0, imagecolorallocatealpha($canvas, 0, 0, 0, 127));
+        imagestring($canvas, $font, 0, 0, $text, imagecolorallocate($canvas, ...$rgb));
+
+        imagealphablending($image, true);
+        $dw = $w * $scale;
+        $dh = $h * $scale;
+        $dx = $centered ? $x - intdiv($dw, 2) : $x;
+        $dy = $centered ? $y - intdiv($dh, 2) : $y;
+        imagecopyresampled($image, $canvas, $dx, $dy, 0, 0, $dw, $dh, $w, $h);
+        imagedestroy($canvas);
     }
 
     private function seedWorkProjects(User $user): void
@@ -269,6 +308,10 @@ class DemoSeeder extends Seeder
                     'title'      => $title,
                     'content'    => $content,
                     'ai_summary' => $summary,
+                    'file_path'  => tap('meeting_notes/'.Str::uuid().'.md', fn ($path) => Storage::disk(MeetingNote::DISK)->put($path, "# {$title}
+
+{$content}
+")),
                 ]);
                 $note->forceFill(['created_at' => now()->subDays(($offset + 1) * 6)])->save();
             }

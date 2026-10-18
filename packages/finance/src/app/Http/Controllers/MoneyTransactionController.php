@@ -22,7 +22,7 @@ class MoneyTransactionController extends Controller
 {
     public function index()
     {
-        $sortBy = match (request()->input('sort_by.0.key')) {
+        $sortBy = match ($this->sortKey()) {
             'date'   => 'transaction_date',
             'amount' => 'amount',
             default  => 'id',
@@ -35,8 +35,8 @@ class MoneyTransactionController extends Controller
         $records = MoneyTransaction::ownedBy()
             ->with($this->withRelations())
             ->when($search, fn ($query) => $query->where('description', 'like', "%{$search}%"))
-            ->when($startDate, fn ($query) => $query->where('transaction_date', '>=', Carbon::parse($startDate)->startOfDay()))
-            ->when($endDate, fn ($query) => $query->where('transaction_date', '<=', Carbon::parse($endDate)->endOfDay()))
+            ->when($startDate, fn ($query) => $query->where('transaction_date', '>=', $this->localDate($startDate)->startOfDay()))
+            ->when($endDate, fn ($query) => $query->where('transaction_date', '<=', $this->localDate($endDate)->endOfDay()))
             ->orderBy($sortBy, $this->sortDirection())
             ->paginate($this->perPage());
 

@@ -23,13 +23,19 @@ class FinanceDashboardController extends Controller
         $endDate = request()->input('filter.end_date');
 
         // Default to the current month.
-        $startDate = $startDate ? Carbon::parse($startDate)->startOfDay() : now()->startOfMonth();
-        $endDate = $endDate ? Carbon::parse($endDate)->endOfDay() : $startDate->clone()->endOfMonth();
+        $startDate = $startDate ? $this->localDate($startDate)->startOfDay() : now()->startOfMonth();
+        $endDate = $endDate ? $this->localDate($endDate)->endOfDay() : $startDate->clone()->endOfMonth();
 
         $records = MoneyTransaction::ownedBy()
             ->with(['moneyCategory', 'moneySubCategory', 'moneyAccount'])
             ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->when($search, fn ($query) => $query->where('description', 'like', "%{$search}%"))
+            ->when($search, function ($query) use ($search) {
+                $query->where(fn ($query) => $query
+                    ->where('description', 'like', "%{$search}%")
+                    ->orWhereHas('moneyCategory', fn ($category) => $category->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('moneySubCategory', fn ($subCategory) => $subCategory->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('moneyAccount', fn ($account) => $account->where('name', 'like', "%{$search}%")));
+            })
             ->orderBy('transaction_date', 'desc')
             ->orderBy('id', 'desc')
             ->get();

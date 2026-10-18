@@ -32,8 +32,9 @@ return [
 
         'local' => [
             'driver' => 'local',
-            'root'   => storage_path('app'),
-            'throw'  => false,
+            // Like the public disk, overridable for a throwaway demo environment.
+            'root'  => env('LOCAL_DISK_ROOT', storage_path('app')),
+            'throw' => false,
         ],
 
         'public' => [

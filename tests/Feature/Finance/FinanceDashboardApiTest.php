@@ -80,6 +80,26 @@ class FinanceDashboardApiTest extends FinanceTestCase
         );
     }
 
+    public function test_iso_date_filters_are_read_in_the_app_timezone()
+    {
+        $account = $this->account(name: 'Wallet');
+        $food = $this->category(name: 'Food');
+
+        $this->transaction($account, $food, 10_00, '2026-09-30 20:00:00')->forceFill(['description' => 'September supper'])->save();
+        $this->transaction($account, $food, 12_00, '2026-10-01 07:00:00')->forceFill(['description' => 'October breakfast'])->save();
+
+        // Midnight 1 Oct in Kuala Lumpur, as the date picker sends it.
+        $query = http_build_query(['filter' => ['start_date' => '2026-09-30T16:00:00.000Z', 'end_date' => '2026-10-01T15:59:59.000Z']]);
+
+        $this->getJson("/api/finance/v2/transaction?{$query}")
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.description', 'October breakfast')
+            ->assertJsonPath('total_expense', '12.00');
+
+        $this->getJson('/api/finance/v2/transaction?filter[start_date]=2026-09-01&filter[end_date]=2026-10-31&filter[search]=wall')
+            ->assertJsonCount(2, 'data');
+    }
+
     public function test_the_category_must_match_the_transaction_type()
     {
         $salary = $this->category(name: 'Salary', type: FinanceTypeEnum::INCOME);

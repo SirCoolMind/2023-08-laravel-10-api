@@ -15,11 +15,12 @@ class MoneyTransactionV2Resource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id'            => $this->id,
-            'amount'        => number_format($this->amount / 100, 2, '.', ''),
-            'date'          => $this->getTransactionDateInYmd(),
-            'description'   => $this->description,
-            'type'          => [
+            'id'          => $this->id,
+            'amount'      => number_format($this->amount / 100, 2, '.', ''),
+            'date'        => $this->getTransactionDateInYmd(),
+            'description' => $this->description,
+            'transfer_id' => $this->money_transfer_id,
+            'type'        => [
                 'id'   => $this->type?->value,
                 'name' => $this->type?->label(),
             ],

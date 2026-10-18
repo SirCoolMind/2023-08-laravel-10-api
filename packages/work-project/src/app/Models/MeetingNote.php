@@ -29,6 +29,18 @@ class MeetingNote extends Model
         'file_path',
     ];
 
+    protected $appends = [
+        'has_file',
+    ];
+
+    /**
+     * Whether the original upload can be downloaded (only known when file_path was selected).
+     */
+    public function getHasFileAttribute(): bool
+    {
+        return !empty($this->attributes['file_path']);
+    }
+
     public function project()
     {
         return $this->belongsTo(Project::class, 'project_id');

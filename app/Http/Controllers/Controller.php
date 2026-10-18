@@ -7,6 +7,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller as BaseController;
+use Illuminate\Support\Carbon;
 use Throwable;
 
 class Controller extends BaseController
@@ -45,6 +46,25 @@ class Controller extends BaseController
             ?? (request()->boolean('descending') ? 'desc' : 'asc');
 
         return strtolower((string) $order) === 'desc' ? 'desc' : 'asc';
+    }
+
+    /**
+     * The requested sort column, from sort_by[0][key] (VDataTableServer) or a plain sort_by=key.
+     */
+    protected function sortKey(): ?string
+    {
+        $key = request()->input('sort_by.0.key') ?? request()->input('sort_by');
+
+        return is_string($key) ? $key : null;
+    }
+
+    /**
+     * Parse a date filter in the app timezone. The SPA may send "2026-10-01" or an ISO string
+     * such as "2026-09-30T16:00:00Z" (midnight 1 Oct in Kuala Lumpur), which must not become 30 Sep.
+     */
+    protected function localDate(?string $value): ?Carbon
+    {
+        return blank($value) ? null : Carbon::parse($value)->setTimezone(config('app.timezone'));
     }
 
     protected function validationFailed(Validator $validator, ?string $message = null): JsonResponse
