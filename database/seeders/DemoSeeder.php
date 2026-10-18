@@ -1,0 +1,298 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
+use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
+use HafizRuslan\Finance\app\Models\MoneyAccount;
+use HafizRuslan\Finance\app\Models\MoneyCategory;
+use HafizRuslan\Finance\app\Models\MoneyTransaction;
+use HafizRuslan\Finance\app\Models\MoneyTransfer;
+use HafizRuslan\KpopCollection\app\Models\KpopEra;
+use HafizRuslan\KpopCollection\app\Models\KpopEraVersion;
+use HafizRuslan\KpopCollection\app\Models\KpopItem;
+use HafizRuslan\WorkProject\app\Models\Project;
+use Illuminate\Database\Seeder;
+use Illuminate\Http\UploadedFile as HttpUploadedFile;
+use Illuminate\Support\Carbon;
+use Laravel\Passport\ClientRepository;
+use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
+
+/**
+ * Local demo data for trying the SPA end to end.
+ *
+ *   php artisan migrate:fresh --seeder=DemoSeeder
+ *
+ * Login: demo@example.com / password
+ */
+class DemoSeeder extends Seeder
+{
+    public const EMAIL = 'demo@example.com';
+
+    public const PASSWORD = 'password';
+
+    public function run(): void
+    {
+        mt_srand(2026);
+
+        $user = User::forceCreate([
+            'id'                => 1,
+            'name'              => 'Hafiz Demo',
+            'email'             => self::EMAIL,
+            'password'          => self::PASSWORD,
+            'email_verified_at' => now(),
+        ]);
+
+        $client = app(ClientRepository::class)->createPasswordGrantClient(null, 'Demo Password Grant Client', 'http://localhost', 'users');
+        $this->command?->info("Password grant client: PASSPORT_PASSWORD_CLIENT_ID={$client->id} PASSPORT_PASSWORD_CLIENT_SECRET={$client->plainSecret}");
+
+        // The real category list (owned by user 1).
+        $this->call([MoneyCategoriesTableSeeder::class, MoneySubcategoriesTableSeeder::class]);
+
+        $this->seedFinance($user);
+        $this->seedKpop($user);
+        $this->seedWorkProjects($user);
+    }
+
+    private function seedFinance(User $user): void
+    {
+        $accounts = collect(['Maybank Savings', 'CIMB Current', 'Tabung Haji', 'Cash Wallet'])
+            ->mapWithKeys(fn ($name) => [$name => MoneyAccount::create(['name' => $name, 'user_id' => $user->id])]);
+
+        $categories = MoneyCategory::with('subCategory')->get()->keyBy('name');
+        $start = now()->subDays(75)->startOfDay();
+
+        // Monthly salary and bills.
+        for ($month = $start->copy()->startOfMonth(); $month <= now(); $month->addMonth()) {
+            $this->transaction($user, $accounts['Maybank Savings'], $categories['Salary'], 6800_00, $month->copy()->day(25)->setTime(9, 0), 'Monthly salary');
+            $this->transaction($user, $accounts['CIMB Current'], $categories['Utility'], mt_rand(180_00, 260_00), $month->copy()->day(5)->setTime(20, 15), 'TNB electricity bill');
+            $this->transaction($user, $accounts['CIMB Current'], $categories['Utility'], 129_00, $month->copy()->day(7)->setTime(21, 0), 'Unifi fibre');
+            $this->transaction($user, $accounts['Maybank Savings'], $categories['Insurance'], 210_00, $month->copy()->day(10)->setTime(8, 30), 'Takaful medical card');
+        }
+
+        // Day to day spending.
+        $daily = [
+            ['Food', 'Cash Wallet', [8_00, 35_00], ['Nasi lemak & teh tarik', 'Lunch at mamak', 'Grab Food dinner', 'Roti canai breakfast', 'Family dinner']],
+            ['Transportation', 'CIMB Current', [10_00, 90_00], ['Petrol RON95', 'Touch n Go reload', 'Grab to KLCC', 'Parking Mid Valley']],
+            ['Entertainment', 'CIMB Current', [15_00, 120_00], ['Netflix', 'Cinema GSC', 'Spotify Family', 'Bowling with friends']],
+            ['Health & Fitness', 'Maybank Savings', [20_00, 150_00], ['Gym membership', 'Pharmacy', 'Badminton court']],
+        ];
+
+        for ($day = $start->copy(); $day <= now(); $day->addDay()) {
+            foreach ($daily as [$category, $account, [$min, $max], $descriptions]) {
+                if (mt_rand(1, 100) > ($category === 'Food' ? 85 : 22)) {
+                    continue;
+                }
+
+                $this->transaction(
+                    $user,
+                    $accounts[$account],
+                    $categories[$category],
+                    mt_rand($min, $max),
+                    $day->copy()->setTime(mt_rand(7, 22), mt_rand(0, 59)),
+                    $descriptions[array_rand($descriptions)],
+                );
+            }
+        }
+
+        // Opening balances, then the usual monthly transfers after payday.
+        $this->transaction($user, $accounts['Maybank Savings'], $categories['Offset'], 4200_00, $start->copy()->setTime(8, 0), 'Opening balance');
+        $this->transaction($user, $accounts['CIMB Current'], $categories['Offset'], 900_00, $start->copy()->setTime(8, 0), 'Opening balance');
+        $this->transaction($user, $accounts['Tabung Haji'], $categories['Offset'], 12500_00, $start->copy()->setTime(8, 0), 'Opening balance');
+        $this->transaction($user, $accounts['Cash Wallet'], $categories['Offset'], 150_00, $start->copy()->setTime(8, 0), 'Opening balance');
+
+        for ($month = $start->copy()->startOfMonth(); $month <= now(); $month->addMonth()) {
+            $payday = $month->copy()->day(26)->setTime(12, 0);
+            if ($payday->isFuture() || $payday < $start) {
+                continue;
+            }
+
+            $this->transfer($user, $accounts['Maybank Savings'], $accounts['CIMB Current'], 1500_00, $payday);
+            $this->transfer($user, $accounts['Maybank Savings'], $accounts['Cash Wallet'], 600_00, $payday);
+            $this->transfer($user, $accounts['Maybank Savings'], $accounts['Tabung Haji'], 500_00, $payday);
+        }
+
+        foreach ($accounts as $account) {
+            ProcessAccountBalance::dispatchSync($account->id, $start->toDateString());
+        }
+    }
+
+    private function transaction(User $user, MoneyAccount $account, MoneyCategory $category, int $cents, Carbon $date, string $description): MoneyTransaction
+    {
+        $transaction = new MoneyTransaction();
+        $transaction->amount = $cents;
+        $transaction->transaction_date = $date;
+        $transaction->description = $description;
+        $transaction->money_account_id = $account->id;
+        $transaction->money_category_id = $category->id;
+        $transaction->money_subcategory_id = $category->subCategory->isNotEmpty() ? $category->subCategory->random()->id : null;
+        $transaction->type = $category->type;
+        $transaction->user_id = $user->id;
+        $transaction->save();
+
+        return $transaction;
+    }
+
+    private function transfer(User $user, MoneyAccount $from, MoneyAccount $to, int $cents, Carbon $date): void
+    {
+        $transfer = new MoneyTransfer();
+        $transfer->source_account_id = $from->id;
+        $transfer->target_account_id = $to->id;
+        $transfer->amount = $cents;
+        $transfer->transaction_date = $date;
+        $transfer->description = "Transfer to {$to->name}";
+        $transfer->user_id = $user->id;
+        $transfer->save();
+
+        foreach ([[FinanceTypeEnum::EXPENSE, $from], [FinanceTypeEnum::INCOME, $to]] as [$type, $account]) {
+            $category = MoneyCategory::firstOrCreate(
+                ['user_id' => $user->id, 'name' => 'Transfer', 'type' => $type],
+                ['description' => 'Utilized for transfer module'],
+            );
+
+            $transaction = $this->transaction($user, $account, $category->load('subCategory'), $cents, $date, $transfer->description);
+            $transaction->money_transfer_id = $transfer->id;
+            $transaction->save();
+        }
+    }
+
+    private function seedKpop(User $user): void
+    {
+        $catalog = [
+            'aespa - Armageddon' => ['Superior', 'Zine', 'Poster'],
+            'aespa - Whiplash'   => ['Digipack', 'Photobook'],
+            'aespa - Drama'      => ['Scene', 'Sequence', 'Giant'],
+            'IVE - Switch'       => ['Photobook', 'Digipack'],
+        ];
+
+        $palettes = [[[255, 120, 170], [120, 80, 220]], [[60, 200, 255], [40, 60, 160]], [[255, 190, 90], [230, 70, 90]], [[120, 230, 190], [30, 120, 140]]];
+        $members = ['Karina', 'Giselle', 'Winter', 'Ningning'];
+        $places = ['Shopee', 'Ktown4u', 'Pop-up store KL', 'Trade with friend', 'Weverse Shop'];
+
+        $i = 0;
+        foreach ($catalog as $eraName => $versions) {
+            $era = new KpopEra();
+            $era->name = $eraName;
+            $era->project_id = KpopEra::DEFAULT_PROJECT_ID;
+            $era->save();
+
+            foreach ($versions as $versionName) {
+                $version = new KpopEraVersion();
+                $version->name = $versionName;
+                $version->kpop_era_id = $era->id;
+                $version->project_id = KpopEra::DEFAULT_PROJECT_ID;
+                $version->save();
+
+                foreach (array_slice($members, 0, mt_rand(2, 4)) as $member) {
+                    $artist = str_starts_with($eraName, 'IVE') ? ['Wonyoung', 'Yujin', 'Gaeul', 'Rei'][array_search($member, $members)] : $member;
+
+                    $item = new KpopItem();
+                    $item->artist_name = $artist;
+                    $item->kpop_era_id = $era->id;
+                    $item->kpop_era_version_id = $version->id;
+                    $item->bought_price = mt_rand(8, 45) * 100 + [0, 50, 90][mt_rand(0, 2)];
+                    $item->bought_place = $places[array_rand($places)];
+                    $item->comment = mt_rand(0, 1) ? 'Mint condition, kept in toploader' : null;
+                    $item->user_id = $user->id;
+                    $item->project_id = KpopItem::DEFAULT_PROJECT_ID;
+                    $item->save();
+
+                    UploadedFile::store($item, KpopItem::FileTypePhotocardImage, $this->photocard($artist, $versionName, $palettes[$i++ % count($palettes)]), null, 85);
+                }
+            }
+        }
+    }
+
+    /**
+     * A generated placeholder "photocard" (gradient + initial) so the gallery has images.
+     */
+    private function photocard(string $artist, string $version, array $palette): HttpUploadedFile
+    {
+        [$from, $to] = $palette;
+        $width = 330;
+        $height = 510;
+        $image = imagecreatetruecolor($width, $height);
+
+        for ($y = 0; $y < $height; $y++) {
+            $ratio = $y / $height;
+            $color = imagecolorallocate(
+                $image,
+                (int) ($from[0] + ($to[0] - $from[0]) * $ratio),
+                (int) ($from[1] + ($to[1] - $from[1]) * $ratio),
+                (int) ($from[2] + ($to[2] - $from[2]) * $ratio),
+            );
+            imageline($image, 0, $y, $width, $y, $color);
+        }
+
+        $white = imagecolorallocatealpha($image, 255, 255, 255, 30);
+        imagefilledellipse($image, (int) ($width / 2), 200, 170, 170, $white);
+        $ink = imagecolorallocate($image, 40, 30, 70);
+        $initial = strtoupper($artist[0]);
+        imagestring($image, 5, (int) ($width / 2) - 4, 192, $initial, $ink);
+        $light = imagecolorallocate($image, 255, 255, 255);
+        imagestring($image, 5, 24, $height - 70, $artist, $light);
+        imagestring($image, 3, 24, $height - 46, $version, $light);
+
+        $path = tempnam(sys_get_temp_dir(), 'pc').'.jpg';
+        imagejpeg($image, $path, 90);
+        imagedestroy($image);
+
+        return new HttpUploadedFile($path, str($artist.' '.$version)->slug().'.jpg', 'image/jpeg', null, true);
+    }
+
+    private function seedWorkProjects(User $user): void
+    {
+        $projects = [
+            ['HIES Portal Revamp', 'Unijaya', 'Rebuild the household income survey portal with Vue 3 and Laravel.'],
+            ['Helpdesk Migration', 'RMS', 'Move the legacy helpdesk to the new ticketing platform.'],
+            ['Tracker App', 'Personal', 'This app: finance, photocards and work notes in one place.'],
+        ];
+
+        $people = [
+            ['Aisyah Rahman', 'aisyah@example.com', 'manager'],
+            ['Daniel Lim', 'daniel@example.com', 'staff'],
+            ['Kumar Selvam', 'kumar@example.com', 'admin'],
+        ];
+
+        foreach ($projects as $index => [$name, $company, $description]) {
+            $project = Project::create(['name' => $name, 'company' => $company, 'description' => $description, 'user_id' => $user->id]);
+
+            foreach (array_slice($people, 0, 3 - $index) as [$personName, $email, $role]) {
+                $person = User::firstOrCreate(['email' => $email], ['name' => $personName, 'password' => str()->random(32)]);
+                $project->members()->create(['user_id' => $person->id, 'role' => $role]);
+            }
+
+            foreach (array_slice($this->notes(), 0, 3 - $index) as $offset => [$title, $content, $summary]) {
+                $note = $project->notes()->create([
+                    'created_by' => $user->id,
+                    'title'      => $title,
+                    'content'    => $content,
+                    'ai_summary' => $summary,
+                ]);
+                $note->forceFill(['created_at' => now()->subDays(($offset + 1) * 6)])->save();
+            }
+        }
+    }
+
+    private function notes(): array
+    {
+        return [
+            [
+                'Sprint 14 planning',
+                "Attendees: Hafiz, Aisyah, Daniel\nDiscussed login revamp and dashboard charts. Decided to drop IE support. Aisyah to prepare wireframes by Friday. Daniel to fix the export timeout.",
+                "## Summary\nThe team planned sprint 14, focusing on the login revamp and dashboard charts.\n\n## Decisions\n- Drop Internet Explorer support\n- Ship charts behind a feature flag\n\n## Action items\n- [ ] Aisyah: prepare login wireframes (Friday)\n- [ ] Daniel: fix the Excel export timeout\n- [ ] Hafiz: review API pagination",
+            ],
+            [
+                'Client UAT feedback',
+                'Client reported slow report generation and confusing filter labels. Agreed to add loading states and rename filters.',
+                "## Summary\nUAT surfaced performance and wording issues in the reports module.\n\n## Decisions\n- Rename the filter labels to match the client's terms\n\n## Action items\n- [ ] Kumar: profile report queries\n- [ ] Aisyah: update filter copy\n- [ ] Hafiz: add loading skeletons",
+            ],
+            [
+                'Kickoff meeting',
+                'Project scope, timeline (3 months) and communication channels were agreed.',
+                "## Summary\nKickoff confirmed a three month timeline and weekly syncs on Monday.\n\n## Decisions\n- Weekly sync every Monday 10am\n\n## Action items\n- [ ] Hafiz: set up the repository and CI",
+            ],
+        ];
+    }
+}

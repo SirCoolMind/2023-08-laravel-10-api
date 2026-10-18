@@ -37,8 +37,9 @@ return [
         ],
 
         'public' => [
-            'driver'     => 'local',
-            'root'       => storage_path('app/public'),
+            'driver' => 'local',
+            // Overridable so a local demo database can keep its uploads apart from real ones.
+            'root'       => env('PUBLIC_DISK_ROOT', storage_path('app/public')),
             'url'        => env('APP_URL').'/storage',
             'visibility' => 'public',
             'throw'      => false,
