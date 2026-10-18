@@ -2,53 +2,42 @@
 
 namespace HafizRuslan\Finance\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Http\Resources\MoneyCategoryResource;
 use HafizRuslan\Finance\app\Models\MoneyCategory;
 use HafizRuslan\Finance\app\Models\MoneySubCategory;
+use HafizRuslan\Finance\app\Models\MoneyTransaction;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 
-class MoneyCategoryController extends \App\Http\Controllers\Controller
+class MoneyCategoryController extends Controller
 {
     public function index()
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
+        $search = request()->input('q') ?? request()->input('filter.search');
+        $type = request()->input('filter.type');
 
-        // * sort
-        $sortBy = '';
-        switch (request()->input('sort_by')) {
-            default:
-                $sortBy = 'name';
-                break;
-        }
+        $records = MoneyCategory::ownedBy()
+            ->with('subCategory')
+            ->when($search, fn ($query) => $query->where('name', 'like', "%{$search}%"))
+            ->when($type, fn ($query) => $query->where('type', $type))
+            ->orderBy('name', $this->sortDirection())
+            ->paginate($this->perPage());
 
-        $descending = request()->input('descending') == 'true' ? 'DESC' : 'ASC';
-        $search = request()->input('filter.search');
-
-        // $projectData = \App\Models\Project::find(request()->input('project_id'));
-
-        // * fetch
-        $record = MoneyCategory::with($this->withRelations())
-            ->orderBy($sortBy, $descending)
-            ->paginate(request()->input('rows_per_page'));
-
-        return MoneyCategoryResource::collection($record);
+        return MoneyCategoryResource::collection($records);
     }
 
     public function show($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $record = MoneyCategory::with($this->withRelations())
-            ->find($id);
+        $record = MoneyCategory::ownedBy()->with('subCategory')->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
         return new MoneyCategoryResource($record);
@@ -56,191 +45,113 @@ class MoneyCategoryController extends \App\Http\Controllers\Controller
 
     public function store(Request $request)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $validator = $this->getValidator($request);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = new MoneyCategory();
-
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $this->setItems($request, $record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully created.'),
-            'data'    => new MoneyCategoryResource($record),
-        ]);
+        return $this->save($request, new MoneyCategory(), __('Record successfully created.'));
     }
 
     public function update(Request $request, $id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $rules = [
-            'name' => 'required|unique:money_categories,name,'.$id,
-        ];
-
-        $validator = $this->getValidator($request, $rules);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = MoneyCategory::with($this->withRelations())
-            ->find($id);
+        $record = MoneyCategory::ownedBy()->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $this->setItems($request, $record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully updated.'),
-            'data'    => new MoneyCategoryResource($record),
-        ]);
+        return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
+        $record = MoneyCategory::ownedBy()->find($id);
+
+        if (!$record) {
+            return $this->notFound();
         }
 
-        $record = MoneyCategory::find($id);
-
-        if ($record) {
-            $record->delete();
-
-            return response()->json(['message' => __('Record successfully deleted.')]);
-        } else {
-            return response()->json(['message' => __('Record not found.')], 404);
-        }
-    }
-
-    private function setRecord($request, $record)
-    {
-        $isNew = $record->exists ? true : false;
-        $originals = $record->getOriginal();
-
-        $record->name = $request->input('name');
-        $record->description = $request->input('description');
-        $record->type = $request->input('type.id');
-        $record->user_id = data_get($record, 'user_id', \Auth::user()?->id);
-        $record->save();
-
-        return $record;
-    }
-
-    private function setItems($request, $record)
-    {
-        $recordId = $record->id;
-
-        // Get existing data and map them by ID
-        $existingData = MoneySubCategory::where('money_category_id', $recordId)->get()->keyBy('id');
-        $existingIds = $existingData->pluck('id')->toArray();
-
-        // Create or update versions based on ID presence
-        $incomingData = $request->input('sub_categories', []);
-        $incomingIds = array_filter(array_column($incomingData, 'id'));
-        foreach ($incomingData as $item) {
-            // Check if ID exists; if not, create a new item instance
-            $itemRecord = (empty($item['id']) || !isset($existingData[$item['id']])) ? new MoneySubCategory() : $existingData[$item['id']];
-
-            $itemRecord->money_category_id = $recordId;
-            $itemRecord->name = data_get($item, 'name');
-            $itemRecord->description = data_get($item, 'description');
-            $itemRecord->user_id = $record->user_id;
-            $itemRecord->save();
-        }
-
-        // Delete missing versions
-        $toDelete = array_diff($existingIds, $incomingIds);
-        MoneySubCategory::whereIn('id', $toDelete)->delete();
-    }
-
-    private function withRelations($otherRelations = [])
-    {
-        $relations = ['subCategory'];
-
-        return array_merge($relations, $otherRelations);
-    }
-
-    private function getValidator($request, $otherRules = [], $otherMessages = [])
-    {
-        $rules = [
-            'name'                  => ['required', 'unique:money_categories,name'],
-            'sub_categories'        => ['array'],
-            'sub_categories.*.name' => ['required', 'sometimes'],
-            'type.id'               => ['required', new Enum(FinanceTypeEnum::class)],
-        ];
-        $rules = array_merge($rules, $otherRules);
-
-        $messages = [];
-        $messages = array_merge($messages, $otherMessages);
-
-        $validator = \Validator::make($request->all(), $rules, $messages);
-
-        return $validator;
-    }
-
-    private function validateScope()
-    {
-        $rules = [
-            // 'project_id' => 'required|exists:projects,project_id',
-            // 'company_id' => 'required|exists:companies,company_id',
-        ];
-
-        $validator = \Validator::make(request()->all(), $rules);
-        if ($validator->fails()) {
+        if (MoneyTransaction::where('money_category_id', $record->id)->exists()) {
             return response()->json([
-                'message' => __('Invalid scope'),
-                'errors'  => $validator->errors(),
+                'message' => __('This category is used by existing transactions and cannot be deleted.'),
             ], 422);
         }
+
+        DB::transaction(function () use ($record) {
+            $record->subCategory()->delete();
+            $record->delete();
+        });
+
+        return response()->json(['message' => __('Record successfully deleted.')]);
+    }
+
+    private function save(Request $request, MoneyCategory $record, string $message)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('money_categories', 'name')
+                    ->where('user_id', Auth::id())
+                    ->where('type', $request->input('type.id'))
+                    ->ignore($record->id),
+            ],
+            'description'                  => ['nullable', 'string', 'max:255'],
+            'type.id'                      => ['required', new Enum(FinanceTypeEnum::class)],
+            'sub_categories'               => ['array'],
+            'sub_categories.*.name'        => ['required', 'string', 'max:255', 'distinct'],
+            'sub_categories.*.description' => ['nullable', 'string', 'max:255'],
+        ], [], [
+            'type.id'               => 'type',
+            'sub_categories.*.name' => 'sub category name',
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationFailed($validator);
+        }
+
+        try {
+            $record = DB::transaction(function () use ($request, $record) {
+                $record->name = $request->input('name');
+                $record->description = $request->input('description');
+                $record->type = $request->input('type.id');
+                $record->user_id ??= Auth::id();
+                $record->save();
+
+                $this->syncSubCategories($request->input('sub_categories', []), $record);
+
+                return $record;
+            });
+        } catch (\Throwable $th) {
+            return $this->serverError($th);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'data'    => new MoneyCategoryResource($record->load('subCategory')),
+        ]);
+    }
+
+    /**
+     * Create, update and delete sub categories so they match the incoming list.
+     */
+    private function syncSubCategories(array $incoming, MoneyCategory $record): void
+    {
+        $existing = $record->subCategory()->get()->keyBy('id');
+        $keptIds = [];
+
+        foreach ($incoming as $item) {
+            $subCategory = $existing->get(data_get($item, 'id')) ?? new MoneySubCategory();
+
+            $subCategory->money_category_id = $record->id;
+            $subCategory->name = data_get($item, 'name');
+            $subCategory->description = data_get($item, 'description');
+            $subCategory->user_id = $record->user_id;
+            $subCategory->save();
+
+            $keptIds[] = $subCategory->id;
+        }
+
+        $record->subCategory()->whereNotIn('id', $keptIds)->delete();
+
+        // Saving the category already cleared the lookup cache, but sub categories changed after that.
+        $record->clearUserCache();
     }
 }

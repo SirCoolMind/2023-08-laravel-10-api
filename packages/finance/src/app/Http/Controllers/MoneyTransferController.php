@@ -2,63 +2,51 @@
 
 namespace HafizRuslan\Finance\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
+use App\Rules\MoneyAmount;
+use App\Support\Money;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Http\Resources\MoneyTransferResource;
+use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyCategory;
 use HafizRuslan\Finance\app\Models\MoneyTransaction;
 use HafizRuslan\Finance\app\Models\MoneyTransfer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
-class MoneyTransferController extends \App\Http\Controllers\Controller
+class MoneyTransferController extends Controller
 {
     public function index()
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        // * sort
-        $sortBy = '';
-        switch (request()->input('sort_by.0.key')) {
-            case 'date':
-                $sortBy = 'transaction_date';
-                break;
-            default:
-                $sortBy = 'id';
-        }
-
-        $descending = request()->input('sort_by.0.order') == 'desc' ? 'DESC' : 'ASC';
-        $search = request()->input('filter.search');
+        $sortBy = match (request()->input('sort_by.0.key')) {
+            'date'   => 'transaction_date',
+            'amount' => 'amount',
+            default  => 'id',
+        };
 
         $startDate = request()->input('filter.start_date');
         $endDate = request()->input('filter.end_date');
-        // $projectData = \App\Models\Project::find(request()->input('project_id'));
 
-        // * fetch
-        $records = MoneyTransfer::with($this->withRelations())
-            ->orderBy($sortBy, $descending)
-            ->when($startDate, function ($query) use ($startDate) {
-                $query->where('transaction_date', '>=', \Carbon\Carbon::parse($startDate)->startOfDay());
-            })
-            ->when($endDate, function ($query) use ($endDate) {
-                $query->where('transaction_date', '<=', \Carbon\Carbon::parse($endDate)->endOfDay());
-            })
-            ->paginate(request()->input('rows_per_page'));
+        $records = MoneyTransfer::ownedBy()
+            ->with($this->withRelations())
+            ->when($startDate, fn ($query) => $query->where('transaction_date', '>=', Carbon::parse($startDate)->startOfDay()))
+            ->when($endDate, fn ($query) => $query->where('transaction_date', '<=', Carbon::parse($endDate)->endOfDay()))
+            ->orderBy($sortBy, $this->sortDirection())
+            ->paginate($this->perPage());
 
         return MoneyTransferResource::collection($records);
     }
 
     public function show($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $record = MoneyTransfer::with($this->withRelations())
-            ->find($id);
+        $record = MoneyTransfer::ownedBy()->with($this->withRelations())->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
         return new MoneyTransferResource($record);
@@ -66,279 +54,168 @@ class MoneyTransferController extends \App\Http\Controllers\Controller
 
     public function store(Request $request)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $validator = $this->getValidator($request);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = new MoneyTransfer();
-
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $this->setTransactionItem($record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully created.'),
-            'data'    => new MoneyTransferResource($record),
-        ]);
+        return $this->save($request, new MoneyTransfer(), __('Record successfully created.'));
     }
 
     public function update(Request $request, $id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $rules = [
-            // 'name' => 'required|unique:kpop_eras,name,'.$id,
-        ];
-
-        $validator = $this->getValidator($request, $rules);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = MoneyTransfer::with($this->withRelations())
-            ->find($id);
+        $record = MoneyTransfer::ownedBy()->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $this->setTransactionItem($record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully updated.'),
-            'data'    => new MoneyTransferResource($record),
-        ]);
+        return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
+        $record = MoneyTransfer::ownedBy()->with(['sourceTransaction', 'targetTransaction'])->find($id);
 
-        $record = MoneyTransfer::find($id);
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
-        }
-
-        if ($record->user_id != \Auth::id()) {
-            return response()->json(['message' => __('Unauthorized action.')], 403);
+            return $this->notFound();
         }
 
         try {
-            \DB::beginTransaction();
+            DB::transaction(function () use ($record) {
+                $accountIds = array_unique(array_filter([$record->source_account_id, $record->target_account_id]));
+                $date = $record->getTransactionDateInYmd();
 
-            // Process balance recalculation
-            $listOfAccountId = array_unique(array_filter([
-                $record->source_account_id,
-                $record->target_account_id,
-            ]));
-            $transactionDate = \Carbon\Carbon::parse($record->transaction_date)->toDateString();
-            \DB::afterCommit(function () use ($listOfAccountId, $transactionDate) {
-                foreach ($listOfAccountId as $accountId) {
-                    \HafizRuslan\Finance\app\Jobs\ProcessAccountBalance::dispatch(
-                        $accountId,
-                        $transactionDate
-                    );
-                }
+                $record->sourceTransaction?->delete();
+                $record->targetTransaction?->delete();
+                $record->delete();
+
+                $this->recalculateAfterCommit($accountIds, $date);
             });
-
-            $record->sourceTransaction?->delete();
-            $record->targetTransaction?->delete();
-            $record->delete();
-
-            \DB::commit();
         } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error deleting record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
+            return $this->serverError($th, __('Error deleting record.'));
         }
 
         return response()->json(['message' => __('Record successfully deleted.')]);
+    }
+
+    private function save(Request $request, MoneyTransfer $record, string $message)
+    {
+        $validator = $this->getValidator($request);
+        if ($validator->fails()) {
+            return $this->validationFailed($validator);
+        }
+
+        try {
+            $record = DB::transaction(function () use ($request, $record) {
+                $previousAccountIds = [$record->getOriginal('source_account_id'), $record->getOriginal('target_account_id')];
+                $previousDate = $record->exists ? $record->getTransactionDateInYmd() : null;
+
+                $record = $this->setRecord($request, $record);
+                $this->setTransactionItems($record);
+
+                $accountIds = array_unique(array_filter([
+                    ...$previousAccountIds,
+                    $record->source_account_id,
+                    $record->target_account_id,
+                ]));
+                $fromDate = collect([$previousDate, $record->getTransactionDateInYmd()])->filter()->min();
+                $this->recalculateAfterCommit($accountIds, $fromDate);
+
+                return $record;
+            });
+        } catch (\Throwable $th) {
+            return $this->serverError($th);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'data'    => new MoneyTransferResource($record->load($this->withRelations())),
+        ]);
     }
 
     private function setRecord(Request $request, MoneyTransfer $record): MoneyTransfer
     {
         $record->source_account_id = $request->input('source_account.id');
         $record->target_account_id = $request->input('target_account.id');
-        $record->amount = preg_replace('/[,.]/', '', $request->input('amount'));
-        $record->transaction_date = \Carbon\Carbon::parse($request->input('transaction_date'))->setTimezone(config('app.timezone'));
+        $record->amount = Money::toCents($request->input('amount'));
+        $record->transaction_date = Carbon::parse($request->input('transaction_date'))->setTimezone(config('app.timezone'));
         $record->description = $request->input('description');
-        $record->user_id = \Auth::id();
-
+        $record->user_id ??= Auth::id();
         $record->save();
 
         return $record;
     }
 
-    private function setTransactionItem(MoneyTransfer $record)
+    /**
+     * A transfer is mirrored as an EXPENSE on the source account and an INCOME on the target account.
+     */
+    private function setTransactionItems(MoneyTransfer $record): void
     {
-        $sourceTransaction = $record->sourceTransaction;
-        if (!$sourceTransaction) {
-            $sourceTransaction = new MoneyTransaction();
+        $legs = [
+            [FinanceTypeEnum::EXPENSE, $record->sourceTransaction()->first(), $record->source_account_id],
+            [FinanceTypeEnum::INCOME, $record->targetTransaction()->first(), $record->target_account_id],
+        ];
+
+        foreach ($legs as [$type, $transaction, $accountId]) {
+            $transaction ??= new MoneyTransaction();
+            $transaction->money_category_id = $this->transferCategory($type, $record->user_id)->id;
+            $transaction->money_subcategory_id = null;
+            $transaction->type = $type;
+            $transaction->money_transfer_id = $record->id;
+            $transaction->money_account_id = $accountId;
+            $transaction->amount = $record->amount;
+            $transaction->transaction_date = $record->transaction_date;
+            $transaction->description = $record->description;
+            $transaction->user_id = $record->user_id;
+            $transaction->save();
         }
+    }
 
-        $transferCategory = $this->retrieveTransferCategory(FinanceTypeEnum::EXPENSE, $record->user_id);
-        $sourceTransaction->money_category_id = $transferCategory->id;
-        $sourceTransaction->type = FinanceTypeEnum::EXPENSE;
-        $sourceTransaction->money_transfer_id = $record->id;
-        $sourceTransaction->money_account_id = $record->source_account_id;
-        $sourceTransaction->amount = $record->amount;
-        $sourceTransaction->transaction_date = $record->transaction_date;
-        $sourceTransaction->description = $record->description;
-        $sourceTransaction->user_id = $record->user_id;
-        $sourceTransaction->save();
-
-        $targetTransaction = $record->targetTransaction;
-        if (!$targetTransaction) {
-            $targetTransaction = new MoneyTransaction();
-        }
-
-        $transferCategory = $this->retrieveTransferCategory(FinanceTypeEnum::INCOME, $record->user_id);
-        $targetTransaction->money_category_id = $transferCategory->id;
-        $targetTransaction->type = FinanceTypeEnum::INCOME;
-        $targetTransaction->money_transfer_id = $record->id;
-        $targetTransaction->money_account_id = $record->target_account_id;
-        $targetTransaction->amount = $record->amount;
-        $targetTransaction->transaction_date = $record->transaction_date;
-        $targetTransaction->description = $record->description;
-        $targetTransaction->user_id = $record->user_id;
-        $targetTransaction->save();
-
-        // Process balance recalculation
-        $listOfAccountId = array_unique(array_filter([
-            $sourceTransaction->getOriginal('money_account_id'),
-            $sourceTransaction->money_account_id,
-            $targetTransaction->getOriginal('money_account_id'),
-            $targetTransaction->money_account_id,
-        ]));
-        $transactionDate = \Carbon\Carbon::parse($record->transaction_date)->toDateString();
-        \DB::afterCommit(function () use ($listOfAccountId, $transactionDate) {
-            foreach ($listOfAccountId as $accountId) {
-                \HafizRuslan\Finance\app\Jobs\ProcessAccountBalance::dispatch(
-                    $accountId,
-                    $transactionDate
-                );
+    private function recalculateAfterCommit(array $accountIds, ?string $fromDate): void
+    {
+        DB::afterCommit(function () use ($accountIds, $fromDate) {
+            foreach ($accountIds as $accountId) {
+                ProcessAccountBalance::dispatch($accountId, $fromDate);
             }
         });
     }
 
-    private function retrieveTransferCategory($typeExpenseIncome = null, $userId = null)
+    private function transferCategory(FinanceTypeEnum $type, int|string $userId): MoneyCategory
     {
-        if (!$typeExpenseIncome || !$userId) {
-            throw new \Exception('Missing parameter inside retrieveTransferCategory();');
-        }
-
-        $transferCategory = MoneyCategory::query()
-            ->where('user_id', $userId)
-            ->where('name', 'Transfer')
-            ->where('type', $typeExpenseIncome)
-            ->first();
-
-        if (!$transferCategory) {
-            $transferCategory = new MoneyCategory();
-            $transferCategory->type = $typeExpenseIncome;
-            $transferCategory->name = 'Transfer';
-            $transferCategory->description = 'Utilized for transfer module';
-            $transferCategory->user_id = $userId;
-            $transferCategory->save();
-        }
-
-        return $transferCategory;
+        return MoneyCategory::firstOrCreate(
+            ['user_id' => $userId, 'name' => 'Transfer', 'type' => $type],
+            ['description' => 'Utilized for transfer module'],
+        );
     }
 
-    private function withRelations($otherRelations = [])
+    private function withRelations(): array
     {
-        $relations = [
-            'sourceTransaction',
-            'targetTransaction',
+        return [
+            'sourceTransaction.moneyCategory',
+            'sourceTransaction.moneySubCategory',
+            'sourceTransaction.moneyAccount',
+            'sourceTransaction.transactionImages',
+            'targetTransaction.moneyCategory',
+            'targetTransaction.moneySubCategory',
+            'targetTransaction.moneyAccount',
+            'targetTransaction.transactionImages',
             'sourceMoneyAccount',
             'targetMoneyAccount',
+            'transactionImages',
         ];
-
-        return array_merge($relations, $otherRelations);
     }
 
-    private function getValidator($request, $otherRules = [], $otherMessages = [])
+    private function getValidator(Request $request)
     {
-        $rules = [
-            'amount'            => ['required'],
+        $ownedAccount = Rule::exists('money_accounts', 'id')->where('user_id', Auth::id());
+
+        return Validator::make($request->all(), [
+            'amount'            => ['required', new MoneyAmount()],
             'transaction_date'  => ['required', 'date'],
-            'target_account.id' => ['required'],
-            'source_account.id' => ['required'],
-        ];
-        $rules = array_merge($rules, $otherRules);
-
-        $messages = [];
-        $messages = array_merge($messages, $otherMessages);
-
-        $validator = \Validator::make($request->all(), $rules, $messages);
-
-        return $validator;
-    }
-
-    private function validateScope()
-    {
-        $rules = [
-            // 'project_id' => 'required|exists:projects,project_id',
-            // 'company_id' => 'required|exists:companies,company_id',
-        ];
-
-        $validator = \Validator::make(request()->all(), $rules);
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => __('Invalid scope'),
-                'errors'  => $validator->errors(),
-            ], 422);
-        }
+            'description'       => ['nullable', 'string', 'max:255'],
+            'source_account.id' => ['required', $ownedAccount],
+            'target_account.id' => ['required', $ownedAccount, 'different:source_account.id'],
+        ], [
+            'target_account.id.different' => __('The target account must be different from the source account.'),
+        ], [
+            'source_account.id' => 'source account',
+            'target_account.id' => 'target account',
+        ]);
     }
 }

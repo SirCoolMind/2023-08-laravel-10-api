@@ -2,12 +2,15 @@
 
 namespace HafizRuslan\Finance\app\Models;
 
+use App\Models\Concerns\BelongsToUser;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
 class MoneyTransfer extends Model
 {
+    use BelongsToUser;
     use HasFactory;
 
     const FileTypeTransactionImages = 'transaction_images';
@@ -25,13 +28,13 @@ class MoneyTransfer extends Model
     public function getTransactionDateAttribute($value)
     {
         // Convert to UTC and then to ISO 8601 format
-        return \Carbon\Carbon::parse($value)->utc()->toISOString();  // 'Z' will be appended
+        return Carbon::parse($value)->utc()->toISOString();  // 'Z' will be appended
     }
 
     // Method for date in Y-m-d
     public function getTransactionDateInYmd()
     {
-        return \Carbon\Carbon::parse($this->attributes['transaction_date'])
+        return Carbon::parse($this->attributes['transaction_date'])
             // ->utc() // no need utc because not enough data for front end to declare utc or not
             ->format('Y-m-d');
     }

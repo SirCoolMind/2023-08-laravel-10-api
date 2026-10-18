@@ -20,11 +20,12 @@ class MoneyTransactionTemplateExport implements WithMultipleSheets
     public function sheets(): array
     {
         return [
-            new class implements FromArray, WithHeadings, WithStyles, WithTitle, WithEvents {
+            new class() implements FromArray, WithEvents, WithHeadings, WithStyles, WithTitle
+            {
                 public function array(): array
                 {
-                    $account = MoneyAccount::first()?->name ?? 'Example Account';
-                    $category = MoneyCategory::first()?->name ?? 'Example Category';
+                    $account = MoneyAccount::ownedBy()->orderBy('name')->first()?->name ?? 'Example Account';
+                    $category = MoneyCategory::ownedBy()->orderBy('name')->first()?->name ?? 'Example Category';
 
                     return [
                         [
@@ -76,7 +77,7 @@ class MoneyTransactionTemplateExport implements WithMultipleSheets
                 public function registerEvents(): array
                 {
                     return [
-                        AfterSheet::class => function(AfterSheet $event) {
+                        AfterSheet::class => function (AfterSheet $event) {
                             $sheet = $event->sheet->getDelegate();
                             $rowCount = 1000;
 
@@ -107,7 +108,7 @@ class MoneyTransactionTemplateExport implements WithMultipleSheets
                                 $sheet->getCell("E{$i}")->setDataValidation(clone $accountValidation);
                                 $sheet->getCell("F{$i}")->setDataValidation(clone $categoryValidation);
                             }
-                            
+
                             // Adjust column widths
                             foreach (range('A', 'G') as $col) {
                                 $sheet->getColumnDimension($col)->setAutoSize(true);
@@ -116,11 +117,12 @@ class MoneyTransactionTemplateExport implements WithMultipleSheets
                     ];
                 }
             },
-            new class implements FromArray, WithTitle, WithEvents {
+            new class() implements FromArray, WithEvents, WithTitle
+            {
                 public function array(): array
                 {
-                    $accounts = MoneyAccount::pluck('name')->toArray();
-                    $categories = MoneyCategory::pluck('name')->toArray();
+                    $accounts = MoneyAccount::ownedBy()->orderBy('name')->pluck('name')->toArray();
+                    $categories = MoneyCategory::ownedBy()->orderBy('name')->pluck('name')->unique()->values()->toArray();
                     $types = array_column(FinanceTypeEnum::cases(), 'value');
 
                     $maxRows = max(count($accounts), count($categories), count($types));
@@ -145,13 +147,13 @@ class MoneyTransactionTemplateExport implements WithMultipleSheets
                 public function registerEvents(): array
                 {
                     return [
-                        AfterSheet::class => function(AfterSheet $event) {
+                        AfterSheet::class => function (AfterSheet $event) {
                             $sheet = $event->sheet->getDelegate();
                             $sheet->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
                         },
                     ];
                 }
-            }
+            },
         ];
     }
 }

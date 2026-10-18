@@ -2,50 +2,35 @@
 
 namespace HafizRuslan\Finance\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use HafizRuslan\Finance\app\Http\Resources\MoneyAccountResource;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
-class MoneyAccountController extends \App\Http\Controllers\Controller
+class MoneyAccountController extends Controller
 {
     public function index()
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
+        $search = request()->input('q') ?? request()->input('filter.search');
 
-        // * sort
-        $sortBy = '';
-        switch (request()->input('sort_by')) {
-            default:
-                $sortBy = 'name';
-                break;
-        }
+        $records = MoneyAccount::ownedBy()
+            ->when($search, fn ($query) => $query->where('name', 'like', "%{$search}%"))
+            ->orderBy('name', $this->sortDirection())
+            ->paginate($this->perPage());
 
-        $descending = request()->input('descending') == 'true' ? 'DESC' : 'ASC';
-        $search = request()->input('filter.search');
-
-        // $projectData = \App\Models\Project::find(request()->input('project_id'));
-
-        // * fetch
-        $record = MoneyAccount::with($this->withRelations())
-            ->orderBy($sortBy, $descending)
-            ->paginate(request()->input('rows_per_page'));
-
-        return MoneyAccountResource::collection($record);
+        return MoneyAccountResource::collection($records);
     }
 
     public function show($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $record = MoneyAccount::with($this->withRelations())
-            ->find($id);
+        $record = MoneyAccount::ownedBy()->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
         return new MoneyAccountResource($record);
@@ -53,159 +38,70 @@ class MoneyAccountController extends \App\Http\Controllers\Controller
 
     public function store(Request $request)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $validator = $this->getValidator($request);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = new MoneyAccount();
-
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully created.'),
-            'data'    => new MoneyAccountResource($record),
-        ]);
+        return $this->save($request, new MoneyAccount(), __('Record successfully created.'));
     }
 
     public function update(Request $request, $id)
     {
-        // dd();
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $rules = [
-            'name' => 'required|unique:money_accounts,name,'.$id,
-        ];
-
-        $validator = $this->getValidator($request, $rules);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = MoneyAccount::with($this->withRelations())
-            ->find($id);
+        $record = MoneyAccount::ownedBy()->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollBack();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully updated.'),
-            'data'    => new MoneyAccountResource($record),
-        ]);
+        return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
+        $record = MoneyAccount::ownedBy()->find($id);
+
+        if (!$record) {
+            return $this->notFound();
         }
 
-        $record = MoneyAccount::find($id);
-
-        if ($record) {
-            $record->delete();
-
-            return response()->json(['message' => __('Record successfully deleted.')]);
-        } else {
-            return response()->json(['message' => __('Record not found.')], 404);
-        }
-    }
-
-    private function setRecord($request, $record)
-    {
-        $isNew = $record->exists ? true : false;
-        $originals = $record->getOriginal();
-
-        $record->name = $request->input('name');
-        $record->description = $request->input('description');
-        $record->user_id = data_get($record, 'user_id', \Auth::user()?->id);
-        $record->save();
-
-        return $record;
-    }
-
-    private function withRelations($otherRelations = [])
-    {
-        $relations = [];
-
-        return array_merge($relations, $otherRelations);
-    }
-
-    private function getValidator($request, $otherRules = [], $otherMessages = [])
-    {
-        $rules = [
-            'name' => ['required', 'unique:money_accounts,name'],
-        ];
-        $rules = array_merge($rules, $otherRules);
-
-        $messages = [];
-        $messages = array_merge($messages, $otherMessages);
-
-        $validator = \Validator::make($request->all(), $rules, $messages);
-
-        return $validator;
-    }
-
-    private function validateScope()
-    {
-        $rules = [
-            // 'project_id' => 'required|exists:projects,project_id',
-            // 'company_id' => 'required|exists:companies,company_id',
-        ];
-
-        $validator = \Validator::make(request()->all(), $rules);
-        if ($validator->fails()) {
+        if ($record->transactions()->exists()) {
             return response()->json([
-                'message' => __('Invalid scope'),
-                'errors'  => $validator->errors(),
+                'message' => __('This account still has transactions. Remove or move them first.'),
             ], 422);
         }
+
+        DB::transaction(function () use ($record) {
+            $record->balances()->delete();
+            $record->delete();
+        });
+
+        return response()->json(['message' => __('Record successfully deleted.')]);
+    }
+
+    private function save(Request $request, MoneyAccount $record, string $message)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('money_accounts', 'name')->where('user_id', Auth::id())->ignore($record->id),
+            ],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationFailed($validator);
+        }
+
+        try {
+            $record->name = $request->input('name');
+            $record->description = $request->input('description');
+            $record->user_id ??= Auth::id();
+            $record->save();
+        } catch (\Throwable $th) {
+            return $this->serverError($th);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'data'    => new MoneyAccountResource($record),
+        ]);
     }
 }

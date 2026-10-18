@@ -2,65 +2,50 @@
 
 namespace HafizRuslan\Finance\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
+use App\Support\Money;
+use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Http\Resources\DashboardAccountBalanceResource;
 use HafizRuslan\Finance\app\Http\Resources\MoneyTransactionV2Resource;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
 use HafizRuslan\Finance\app\Models\MoneyBalance;
 use HafizRuslan\Finance\app\Models\MoneyTransaction;
+use Illuminate\Support\Carbon;
 
-class FinanceDashboardController extends \App\Http\Controllers\Controller
+class FinanceDashboardController extends Controller
 {
     public function transactionListing()
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        // * sort
-        $sortBy = 'transaction_date';
-        $descending = 'DESC';
-        $search = request()->input('filter.search');
-
+        $search = request()->input('filter.search') ?? request()->input('q');
         $startDate = request()->input('filter.start_date');
         $endDate = request()->input('filter.end_date');
-        if (!$startDate) {
-            $startDate = \Carbon\Carbon::now()->startOfMonth();
-            $endDate = $startDate->clone()->endOfMonth();
-        }
 
-        // * fetch
-        $records = MoneyTransaction::with($this->withRelations())
-            ->orderBy($sortBy, $descending)
-            ->when($startDate, function ($query) use ($startDate) {
-                $query->where('transaction_date', '>=', \Carbon\Carbon::parse($startDate)->startOfDay());
-            })
-            ->when($endDate, function ($query) use ($endDate) {
-                $query->where('transaction_date', '<=', \Carbon\Carbon::parse($endDate)->endOfDay());
-            })
+        // Default to the current month.
+        $startDate = $startDate ? Carbon::parse($startDate)->startOfDay() : now()->startOfMonth();
+        $endDate = $endDate ? Carbon::parse($endDate)->endOfDay() : $startDate->clone()->endOfMonth();
+
+        $records = MoneyTransaction::ownedBy()
+            ->with(['moneyCategory', 'moneySubCategory', 'moneyAccount'])
+            ->whereBetween('transaction_date', [$startDate, $endDate])
+            ->when($search, fn ($query) => $query->where('description', 'like', "%{$search}%"))
+            ->orderBy('transaction_date', 'desc')
+            ->orderBy('id', 'desc')
             ->get();
 
-        $totalIncome = $records->groupBy('type')->map(function ($items) {
-            return $items->sum('amount');
-        });
-
-        $totals = $records->groupBy('type')->map(fn ($items) => $items->sum('amount'))->toArray();
-        // Ensure both keys exist with a default value of 0.00
-        $totals = array_merge(['EXPENSE' => 0.00, 'INCOME' => 0.00], $totals);
-
-        $totalExpense = number_format($totals['EXPENSE'] / 100, 2, '.', '');
-        $totalIncome = number_format($totals['INCOME'] / 100, 2, '.', '');
+        $totals = $records->groupBy(fn (MoneyTransaction $txn) => $txn->type?->value)
+            ->map(fn ($items) => $items->sum('amount'));
 
         return MoneyTransactionV2Resource::collection($records)
             ->additional([
-                'total_expense' => $totalExpense,
-                'total_income'  => $totalIncome,
-                'start_date'    => $startDate,
-                'end_date'      => $endDate,
+                'total_expense' => Money::fromCents($totals[FinanceTypeEnum::EXPENSE->value] ?? 0),
+                'total_income'  => Money::fromCents($totals[FinanceTypeEnum::INCOME->value] ?? 0),
+                'start_date'    => $startDate->toISOString(),
+                'end_date'      => $endDate->toISOString(),
             ]);
     }
 
     /**
-     * Return account balance with status.
+     * Return today's balance for each account, with a status.
      *
      * Status:
      * 1 - okay
@@ -69,66 +54,27 @@ class FinanceDashboardController extends \App\Http\Controllers\Controller
      */
     public function accountBalanceListing()
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
+        $accountIds = MoneyAccount::ownedBy()->pluck('id');
 
-        $startDate = \Carbon\Carbon::now()->toDateString();
-
-        // * fetch
-        $moneyAccounts = MoneyAccount::where('user_id', \Auth::id())->get()->pluck('id')->toArray();
-        $records = MoneyBalance::with(['moneyAccount'])
-            ->whereDate('transaction_date', $startDate)
-            ->whereIn('money_account_id', $moneyAccounts)
+        $records = MoneyBalance::query()
+            ->with('moneyAccount')
+            ->whereIn('money_balances.money_account_id', $accountIds)
+            ->whereDate('money_balances.transaction_date', now()->toDateString())
             ->join('money_accounts', 'money_balances.money_account_id', '=', 'money_accounts.id')
             ->orderBy('money_accounts.name')
             ->select('money_balances.*')
             ->get();
 
-        $countAccounts = count($moneyAccounts);
-        $hasNoBalance = $records->isEmpty();
-        if ($countAccounts == 0) {
-            $accountStatus = 2;
-            $accountStatusDescription = __('No accounts created');
-        } elseif ($hasNoBalance) {
-            $accountStatus = 3;
-            $accountStatusDescription = __('Balance not yet generated for today');
-        } else {
-            $accountStatus = 1;
-            $accountStatusDescription = false;
-        }
+        [$status, $description] = match (true) {
+            $accountIds->isEmpty() => [2, __('No accounts created')],
+            $records->isEmpty()    => [3, __('Balance not yet generated for today')],
+            default                => [1, false],
+        };
 
         return DashboardAccountBalanceResource::collection($records)
             ->additional([
-                'account_status'             => $accountStatus,
-                'account_status_description' => $accountStatusDescription,
+                'account_status'             => $status,
+                'account_status_description' => $description,
             ]);
-    }
-
-    private function withRelations($otherRelations = [])
-    {
-        $relations = [
-            'moneyCategory',
-            'moneySubCategory',
-            'moneyAccount',
-        ];
-
-        return array_merge($relations, $otherRelations);
-    }
-
-    private function validateScope()
-    {
-        $rules = [
-            // 'project_id' => 'required|exists:projects,project_id',
-            // 'company_id' => 'required|exists:companies,company_id',
-        ];
-
-        $validator = \Validator::make(request()->all(), $rules);
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => __('Invalid scope'),
-                'errors'  => $validator->errors(),
-            ], 422);
-        }
     }
 }

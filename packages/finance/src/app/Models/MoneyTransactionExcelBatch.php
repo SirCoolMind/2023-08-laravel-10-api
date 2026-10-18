@@ -2,11 +2,13 @@
 
 namespace HafizRuslan\Finance\app\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MoneyTransactionExcelBatch extends Model
 {
+    use BelongsToUser;
     use HasFactory;
 
     protected $fillable = [
@@ -25,7 +27,7 @@ class MoneyTransactionExcelBatch extends Model
 
     protected $casts = [
         'transaction_date' => 'date',
-        'is_valid' => 'boolean',
-        'amount' => 'decimal:2',
+        'is_valid'         => 'boolean',
+        'amount'           => 'decimal:2',
     ];
 }

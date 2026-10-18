@@ -2,6 +2,7 @@
 
 namespace HafizRuslan\Finance\app\Console\Commands;
 
+use Carbon\Carbon;
 use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
 use Illuminate\Console\Command;
@@ -9,15 +10,17 @@ use Illuminate\Console\Command;
 class DispatchDailyBalanceJob extends Command
 {
     protected $signature = 'finance-balance:daily {date? : The date for balance calculation (Y-m-d)}';
+
     protected $description = 'Dispatch daily account balance calculation for all accounts';
 
     public function handle()
     {
-        $date = $this->argument('date') ?? \Carbon\Carbon::now()->toDateString();
+        $date = $this->argument('date') ?? Carbon::now()->toDateString();
 
         // Validate format (optional but recommended)
-        if (!\Carbon\Carbon::hasFormat($date, 'Y-m-d')) {
+        if (!Carbon::hasFormat($date, 'Y-m-d')) {
             $this->error('Invalid date format. Please use Y-m-d (e.g., 2025-08-26).');
+
             return Command::FAILURE;
         }
 
@@ -28,5 +31,7 @@ class DispatchDailyBalanceJob extends Command
         });
 
         $this->info("END Dispatched balance job for all accounts on {$date}.");
+
+        return Command::SUCCESS;
     }
 }

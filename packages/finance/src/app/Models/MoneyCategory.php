@@ -2,13 +2,23 @@
 
 namespace HafizRuslan\Finance\app\Models;
 
+use App\Helpers\CacheTracker;
+use App\Models\Concerns\BelongsToUser;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class MoneyCategory extends Model
 {
+    use BelongsToUser;
     use HasFactory;
+
+    protected $fillable = [
+        'name',
+        'description',
+        'type',
+        'user_id',
+    ];
 
     protected $casts = [
         'type' => FinanceTypeEnum::class,
@@ -21,17 +31,12 @@ class MoneyCategory extends Model
 
     public function clearUserCache(): void
     {
-        \App\Helpers\CacheTracker::clearTracked("finance_keys_{$this->user_id}");
+        CacheTracker::clearTracked("finance_keys_{$this->user_id}");
     }
 
     protected static function booted()
     {
-        static::saved(function ($account) {
-            $account->clearUserCache();
-        });
-
-        static::deleted(function ($account) {
-            $account->clearUserCache();
-        });
+        static::saved(fn (self $category) => $category->clearUserCache());
+        static::deleted(fn (self $category) => $category->clearUserCache());
     }
 }
