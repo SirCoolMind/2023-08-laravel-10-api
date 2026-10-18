@@ -2,18 +2,24 @@
 
 namespace HafizRuslan\KpopCollection\app\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
 class KpopItem extends Model
 {
+    use BelongsToUser;
     use SoftDeletes;
+
     protected $table = 'kpop_items';
 
     const FileTypePhotocardImage = 'photocard_image';
 
-    /*relationship */
+    // Legacy column, the collection is not split into projects yet.
+    const DEFAULT_PROJECT_ID = 1;
+
+    /* relationship */
     public function era()
     {
         return $this->hasOne(KpopEra::class, 'id', 'kpop_era_id');

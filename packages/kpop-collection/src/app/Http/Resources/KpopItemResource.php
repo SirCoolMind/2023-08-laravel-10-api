@@ -2,6 +2,7 @@
 
 namespace HafizRuslan\KpopCollection\app\Http\Resources;
 
+use App\Support\Money;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class KpopItemResource extends JsonResource
@@ -25,7 +26,7 @@ class KpopItemResource extends JsonResource
             'kpop_era_id'         => new KpopEraResource($this->whenLoaded('era')),
             'kpop_era_version_id' => new KpopEraVersionResource($this->whenLoaded('version')),
             'comment'             => $this->comment,
-            'bought_price'        => $this->bought_price,
+            'bought_price'        => is_null($this->bought_price) ? null : Money::fromCents($this->bought_price),
             'bought_place'        => $this->bought_place,
             'bought_comment'      => $this->bought_comment,
             'user_id'             => $this->user_id,

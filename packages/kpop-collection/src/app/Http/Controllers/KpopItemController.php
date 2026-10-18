@@ -2,70 +2,56 @@
 
 namespace HafizRuslan\KpopCollection\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
+use App\Support\Money;
 use HafizRuslan\KpopCollection\app\Http\Resources\KpopItemResource;
 use HafizRuslan\KpopCollection\app\Models\KpopItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
-class KpopItemController extends \App\Http\Controllers\Controller
+class KpopItemController extends Controller
 {
     public function index()
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        // * sort
-        $orderBy = '';
-        switch (request()->input('sort_by')) {
-            case 'version':
-                $orderBy = 'version';
-                break;
-            default:
-                $orderBy = 'id';
-                break;
-        }
-
-        $descending = strtolower(request()->input('order_by')) == 'desc' ? 'DESC' : 'ASC';
-
-        // $projectData = \App\Models\Project::find(request()->input('project_id'));
-
-        // * fetch
-        $query = KpopItem::with($this->withRelations());
-
-        //Custom Relationship orderBy
-        if ($orderBy === 'version') {
-            $query->select('kpop_items.*')
-                ->join('kpop_eras', 'kpop_eras.id', '=', 'kpop_items.kpop_era_id')
-                ->orderBy('kpop_eras.name', $descending);
-        } else {
-            $query->orderBy($orderBy, $descending);
-        }
-
-        // Search filter
+        $direction = $this->sortDirection();
         $search = request()->input('q');
-        if ($search) {
-            $query->where(function ($subQuery) use ($search) {
-                $subQuery->where('kpop_items.artist_name', 'like', "%$search%");
+        $eraId = request()->input('kpop_era_id');
+
+        $query = KpopItem::ownedBy()
+            ->with($this->withRelations())
+            ->select('kpop_items.*')
+            ->when($eraId, fn ($query) => $query->where('kpop_items.kpop_era_id', $eraId))
+            ->when($search, function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $query->where('kpop_items.artist_name', 'like', "%{$search}%")
+                        ->orWhere('kpop_items.bought_place', 'like', "%{$search}%")
+                        ->orWhereHas('era', fn ($era) => $era->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('version', fn ($version) => $version->where('name', 'like', "%{$search}%"));
+                });
             });
-        }
 
-        $record = $query->paginate(request()->input('rows_per_page'));
+        match (request()->input('sort_by')) {
+            'era' => $query->leftJoin('kpop_eras', 'kpop_eras.id', '=', 'kpop_items.kpop_era_id')
+                ->orderBy('kpop_eras.name', $direction),
+            'version' => $query->leftJoin('kpop_eras_versions', 'kpop_eras_versions.id', '=', 'kpop_items.kpop_era_version_id')
+                ->orderBy('kpop_eras_versions.name', $direction),
+            'artist_name', 'bought_price', 'bought_place', 'created_at' => $query->orderBy('kpop_items.'.request()->input('sort_by'), $direction),
+            default                                                     => $query->orderBy('kpop_items.id', $direction),
+        };
 
-        return KpopItemResource::collection($record);
+        return KpopItemResource::collection($query->paginate($this->perPage()));
     }
 
     public function show($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $record = KpopItem::with($this->withRelations())
-            ->find($id);
+        $record = KpopItem::ownedBy()->with($this->withRelations())->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
         return new KpopItemResource($record);
@@ -73,174 +59,96 @@ class KpopItemController extends \App\Http\Controllers\Controller
 
     public function store(Request $request)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $validator = $this->getValidator($request);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = new KpopItem();
-
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollback();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully created.'),
-            'data'    => new KpopItemResource($record),
-        ]);
+        return $this->save($request, new KpopItem(), __('Record successfully created.'));
     }
 
     public function update(Request $request, $id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
-        }
-
-        $validator = $this->getValidator($request);
-        $fails = $validator->fails();
-        if ($fails) {
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $validator->errors(),
-            ], 500);
-        }
-
-        $record = KpopItem::with($this->withRelations())
-            ->find($id);
+        $record = KpopItem::ownedBy()->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
-        try {
-            \DB::beginTransaction();
-
-            $record = $this->setRecord($request, $record);
-            $record->load($this->withRelations());
-
-            \DB::commit();
-        } catch (\Throwable $th) {
-            \DB::rollback();
-            \Log::error($th);
-
-            return response()->json([
-                'message' => __('Error saving record.'),
-                'errors'  => $th->getMessage(),
-            ], 500);
-        }
-
-        return response()->json([
-            'message' => __('Record successfully updated.'),
-            'data'    => new KpopItemResource($record),
-        ]);
+        return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        if ($return = $this->validateScope()) {
-            return $return;
+        $record = KpopItem::ownedBy()->find($id);
+
+        if (!$record) {
+            return $this->notFound();
         }
 
-        $record = KpopItem::find($id);
+        $record->delete();
 
-        if ($record) {
-            $record->delete();
-
-            return response()->json(['message' => __('Record successfully deleted.')]);
-        } else {
-            return response()->json(['message' => __('Record not found.')], 404);
-        }
+        return response()->json(['message' => __('Record successfully deleted.')]);
     }
 
-    private function setRecord(Request $request, $record)
+    private function save(Request $request, KpopItem $record, string $message)
     {
-        $isNew = $record->exists ? true : false;
-        $originals = $record->getOriginal();
+        $validator = Validator::make($request->all(), [
+            'artist_name'            => ['required', 'string', 'max:255'],
+            'kpop_era_id.id'         => ['required', Rule::exists('kpop_eras', 'id')],
+            'kpop_era_version_id.id' => [
+                'required',
+                Rule::exists('kpop_eras_versions', 'id')->where('kpop_era_id', $request->input('kpop_era_id.id')),
+            ],
+            'bought_price'           => ['nullable', 'regex:/^\d{1,3}(,?\d{3})*(\.\d{1,2})?$/'],
+            'bought_place'           => ['nullable', 'string', 'max:255'],
+            'comment'                => ['nullable', 'string', 'max:5000'],
+            'bought_comment'         => ['nullable', 'string', 'max:5000'],
+            'photocard_image_upload' => ['nullable', 'file', 'image', 'max:4096'],
+        ], [
+            'bought_price.regex'            => __('The bought price must be an amount like 12.50.'),
+            'kpop_era_version_id.id.exists' => __('The selected version does not belong to the selected era.'),
+        ], [
+            'kpop_era_id.id'         => 'era',
+            'kpop_era_version_id.id' => 'version',
+        ]);
 
-        $record->artist_name = $request->input('artist_name');
-        $record->kpop_era_id = $request->input('kpop_era_id.id');
-        $record->kpop_era_version_id = $request->input('kpop_era_version_id.id');
-        $record->comment = $request->input('comment');
-        $record->bought_price = $request->input('bought_price') || 0;
-        $record->bought_place = $request->input('bought_place');
-        $record->bought_comment = $request->input('bought_comment');
-        $record->user_id = $record->user_id ?? \Auth::user()->id;
-        $record->project_id = 1;
-
-        $record->save();
-
-        UploadedFile::syncFiles($record->photocardImages, $request->input('photocard_image'));
-
-        if ($request->hasFile('photocard_image_upload')) {
-            UploadedFile::store($record, KpopItem::FileTypePhotocardImage, $request->file('photocard_image_upload'), null, $imageQualityCompress = 40);
-        }
-
-        return $record;
-    }
-
-    private function withRelations($otherRelations = [])
-    {
-        $relations = [
-            'version',
-            'era',
-        ];
-
-        return array_merge($relations, $otherRelations);
-    }
-
-    private function getValidator($request, $otherRules = [], $otherMessages = [])
-    {
-        $rules = [
-            'artist_name' => ['required'],
-            // 'version_name' => ['required'],
-            'kpop_era_id'            => ['required'],
-            'kpop_era_version_id'    => ['required'],
-            'photocard_image_upload' => ['nullable', 'file', 'image', 'max:4000'],
-        ];
-        $rules = array_merge($rules, $otherRules);
-
-        $messages = [];
-        $messages = array_merge($messages, $otherMessages);
-
-        $validator = \Validator::make($request->all(), $rules, $messages);
-
-        return $validator;
-    }
-
-    private function validateScope()
-    {
-        $rules = [
-            // 'project_id' => 'required|exists:projects,project_id',
-            // 'company_id' => 'required|exists:companies,company_id',
-        ];
-
-        $validator = \Validator::make(request()->all(), $rules);
         if ($validator->fails()) {
-            return response()->json([
-                'message' => __('Invalid scope'),
-                'errors'  => $validator->errors(),
-            ], 422);
+            // The form binds errors to the object keys (kpop_era_id), not the nested ".id".
+            $errors = collect($validator->errors()->toArray())
+                ->mapWithKeys(fn ($messages, $key) => [str_replace('.id', '', $key) => $messages]);
+
+            return response()->json(['message' => __('Error saving record.'), 'errors' => $errors], 422);
         }
+
+        try {
+            $record = DB::transaction(function () use ($request, $record) {
+                $record->artist_name = $request->input('artist_name');
+                $record->kpop_era_id = $request->input('kpop_era_id.id');
+                $record->kpop_era_version_id = $request->input('kpop_era_version_id.id');
+                $record->comment = $request->input('comment');
+                $record->bought_price = $request->filled('bought_price') ? Money::toCents($request->input('bought_price')) : null;
+                $record->bought_place = $request->input('bought_place');
+                $record->bought_comment = $request->input('bought_comment');
+                $record->user_id ??= Auth::id();
+                $record->project_id ??= KpopItem::DEFAULT_PROJECT_ID;
+                $record->save();
+
+                UploadedFile::syncFiles($record->photocardImages, $request->input('photocard_image'));
+
+                if ($request->hasFile('photocard_image_upload')) {
+                    UploadedFile::store($record, KpopItem::FileTypePhotocardImage, $request->file('photocard_image_upload'), null, 40);
+                }
+
+                return $record;
+            });
+        } catch (\Throwable $th) {
+            return $this->serverError($th);
+        }
+
+        return response()->json([
+            'message' => $message,
+            'data'    => new KpopItemResource($record->load($this->withRelations())),
+        ]);
+    }
+
+    private function withRelations(): array
+    {
+        return ['version', 'era', 'photocardImages'];
     }
 }
