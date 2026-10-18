@@ -2,19 +2,45 @@
 
 namespace HafizRuslan\WorkProject\app\Http\Controllers;
 
-use HafizRuslan\WorkProject\app\Models\Project;
-use HafizRuslan\WorkProject\app\Models\MeetingNote;
-use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Http;
+use HafizRuslan\WorkProject\app\Models\MeetingNote;
+use HafizRuslan\WorkProject\app\Models\Project;
+use HafizRuslan\WorkProject\app\Services\MeetingNoteSummarizer;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Smalot\PdfParser\Parser as PdfParser;
 
 class MeetingNoteController extends Controller
 {
+    // Keep the stored text (and the AI prompt) to a sane size.
+    private const MAX_TEXT_LENGTH = 30000;
+
+    // Listing columns: the full extracted text is only returned by show().
+    private const LIST_COLUMNS = ['id', 'project_id', 'created_by', 'title', 'ai_summary', 'created_at', 'updated_at'];
+
     public function index(Project $project)
     {
-        $notes = $project->notes()->with('creator')->orderBy('created_at', 'desc')->get();
+        abort_unless($project->isAccessibleBy(request()->user()), 404);
+
+        $notes = $project->notes()
+            ->with('creator:id,name')
+            ->latest()
+            ->get(self::LIST_COLUMNS);
+
         return response()->json(['data' => $notes]);
+    }
+
+    public function show(Project $project, $noteId)
+    {
+        abort_unless($project->isAccessibleBy(request()->user()), 404);
+
+        $note = $project->notes()->with('creator:id,name')->find($noteId);
+
+        if (!$note) {
+            return $this->notFound(__('Note not found.'));
+        }
+
+        return response()->json(['data' => $note]);
     }
 
     public function search(Request $request)
@@ -22,103 +48,122 @@ class MeetingNoteController extends Controller
         $keyword = $request->input('q');
         $projectId = $request->input('project_id');
 
-        $query = MeetingNote::with(['project', 'creator']);
-
-        if ($projectId) {
-            $query->where('project_id', $projectId);
-        }
-
-        if ($keyword) {
-            $query->where(function($q) use ($keyword) {
-                $q->where('title', 'like', "%{$keyword}%")
-                  ->orWhere('content', 'like', "%{$keyword}%")
-                  ->orWhere('ai_summary', 'like', "%{$keyword}%");
-            });
-        }
-
-        $notes = $query->orderBy('created_at', 'desc')->get();
+        $notes = MeetingNote::query()
+            ->with(['project:id,name,company', 'creator:id,name'])
+            ->whereIn('project_id', Project::accessibleBy($request->user())->select('id'))
+            ->when($projectId, fn ($query) => $query->where('project_id', $projectId))
+            ->when($keyword, function ($query) use ($keyword) {
+                $query->where(fn ($query) => $query
+                    ->where('title', 'like', "%{$keyword}%")
+                    ->orWhere('content', 'like', "%{$keyword}%")
+                    ->orWhere('ai_summary', 'like', "%{$keyword}%"));
+            })
+            ->latest()
+            ->limit(100)
+            ->get(self::LIST_COLUMNS);
 
         return response()->json(['data' => $notes]);
     }
 
-    public function store(Request $request, Project $project)
+    public function store(Request $request, Project $project, MeetingNoteSummarizer $summarizer)
     {
+        abort_unless($project->isAccessibleBy($request->user()), 404);
+
         $request->validate([
-            'title' => 'required|string|max:255',
-            'file' => 'required|file|mimes:pdf,txt,md,csv|max:10240', // 10MB max
+            'title' => ['required', 'string', 'max:255'],
+            'file'  => ['required', 'file', 'mimes:pdf,txt,md,csv', 'max:10240'], // 10MB
         ]);
 
         $file = $request->file('file');
-        $extension = strtolower($file->getClientOriginalExtension());
-        $filePath = $file->store('meeting_notes', 'local'); // Or public/s3
-        
-        $text = '';
+
         try {
-            if ($extension === 'pdf') {
-                $parser = new \Smalot\PdfParser\Parser();
-                $pdf = $parser->parseFile($file->getPathname());
-                $text = $pdf->getText();
-            } else {
-                $text = file_get_contents($file->getPathname());
-            }
-        } catch (\Exception $e) {
-            return response()->json(['message' => 'Failed to extract text from file.'], 500);
+            $text = strtolower($file->getClientOriginalExtension()) === 'pdf'
+                ? (new PdfParser())->parseFile($file->getPathname())->getText()
+                : file_get_contents($file->getPathname());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => __('Failed to extract text from file.')], 422);
         }
 
-        // Clean text to avoid huge payloads
-        $text = mb_substr($text, 0, 30000); // limit to 30k chars for safety
+        $text = trim(mb_substr(mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8'), 0, self::MAX_TEXT_LENGTH));
 
-        // Call Gemini AI
-        $apiKey = env('GOOGLE_AI_STUDIO_KEY');
-        $model = env('GOOGLE_AI_STUDIO_MODEL', 'gemini-1.5-flash');
-        $aiSummary = '';
-
-        if ($apiKey && $text) {
-            try {
-                $response = Http::withHeaders([
-                    'Content-Type' => 'application/json',
-                ])->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}", [
-                    'contents' => [
-                        [
-                            'parts' => [
-                                ['text' => "Please summarize the following meeting notes and extract key action items. Format as Markdown.\n\n" . $text]
-                            ]
-                        ]
-                    ]
-                ]);
-
-                if ($response->successful()) {
-                    $data = $response->json();
-                    $aiSummary = $data['candidates'][0]['content']['parts'][0]['text'] ?? 'Could not generate summary.';
-                } else {
-                    $aiSummary = "AI Error: " . $response->body();
-                }
-            } catch (\Exception $e) {
-                $aiSummary = "AI Error: " . $e->getMessage();
-            }
+        if ($text === '') {
+            return response()->json(['message' => __('The file does not contain any readable text.')], 422);
         }
 
         $note = $project->notes()->create([
-            'created_by' => auth()->id(),
-            'title' => $request->title,
-            'content' => $text,
-            'ai_summary' => $aiSummary,
-            'file_path' => $filePath,
+            'created_by' => $request->user()->id,
+            'title'      => $request->input('title'),
+            'content'    => $text,
+            'ai_summary' => $summarizer->summarize($text),
+            'file_path'  => $file->store('meeting_notes', MeetingNote::DISK),
         ]);
 
         return response()->json([
-            'message' => __('Meeting note uploaded and processed.'),
-            'data' => $note->load('creator'),
+            'message' => $note->ai_summary || !$summarizer->isEnabled()
+                ? __('Meeting note uploaded and processed.')
+                : __('Meeting note uploaded, but the AI summary could not be generated.'),
+            'ai_enabled' => $summarizer->isEnabled(),
+            'data'       => $note->load('creator:id,name'),
+        ], 201);
+    }
+
+    public function summarize(Project $project, $noteId, MeetingNoteSummarizer $summarizer)
+    {
+        abort_unless($project->isAccessibleBy(request()->user()), 404);
+
+        $note = $project->notes()->find($noteId);
+
+        if (!$note) {
+            return $this->notFound(__('Note not found.'));
+        }
+
+        if (!$summarizer->isEnabled()) {
+            return response()->json(['message' => __('AI summary is not configured on the server.')], 422);
+        }
+
+        $summary = $summarizer->summarize((string) $note->content);
+
+        if (!$summary) {
+            return response()->json(['message' => __('The AI summary could not be generated. Please try again later.')], 502);
+        }
+
+        $note->update(['ai_summary' => $summary]);
+
+        return response()->json([
+            'message' => __('Summary regenerated.'),
+            'data'    => $note->load('creator:id,name'),
         ]);
+    }
+
+    public function download(Project $project, $noteId)
+    {
+        abort_unless($project->isAccessibleBy(request()->user()), 404);
+
+        $note = $project->notes()->find($noteId);
+
+        if (!$note || !$note->file_path || !Storage::disk(MeetingNote::DISK)->exists($note->file_path)) {
+            return $this->notFound(__('File not found.'));
+        }
+
+        $extension = pathinfo($note->file_path, PATHINFO_EXTENSION);
+
+        return Storage::disk(MeetingNote::DISK)->download($note->file_path, \Str::slug($note->title).'.'.$extension);
     }
 
     public function destroy(Project $project, $noteId)
     {
-        $note = $project->notes()->where('id', $noteId)->first();
+        abort_unless($project->isAccessibleBy(request()->user()), 404);
+
+        $note = $project->notes()->find($noteId);
+
         if (!$note) {
-            return response()->json(['message' => __('Note not found.')], 404);
+            return $this->notFound(__('Note not found.'));
         }
+
         $note->delete();
+
         return response()->json(['message' => __('Note successfully deleted.')]);
     }
 }

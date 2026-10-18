@@ -2,54 +2,49 @@
 
 namespace HafizRuslan\WorkProject\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Models\User;
 use HafizRuslan\WorkProject\app\Models\Project;
-use HafizRuslan\WorkProject\app\Models\ProjectMember;
 use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
 use Illuminate\Support\Str;
 
 class ProjectMemberController extends Controller
 {
     public function store(Request $request, Project $project)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email',
-            'role' => 'required|in:admin,manager,staff',
+        abort_unless($project->isManageableBy($request->user()), 403, __('Only the project owner or an admin can manage members.'));
+
+        $validated = $request->validate([
+            'name'  => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'role'  => ['required', 'in:admin,manager,staff'],
         ]);
 
+        // Members are tracked as users; people without an account get one with a random password.
         $user = User::firstOrCreate(
-            ['email' => $request->email],
-            [
-                'name' => $request->name,
-                'password' => bcrypt(Str::random(16)),
-            ]
+            ['email' => Str::lower($validated['email'])],
+            ['name' => $validated['name'], 'password' => Str::random(32)],
         );
 
-        $existingMember = $project->members()->where('user_id', $user->id)->first();
-        if ($existingMember) {
-            $existingMember->update(['role' => $request->role]);
-            return response()->json(['message' => __('Member role updated.'), 'data' => $existingMember->load('user')]);
-        }
-
-        $member = $project->members()->create([
-            'user_id' => $user->id,
-            'role' => $request->role,
-        ]);
+        $member = $project->members()->firstOrNew(['user_id' => $user->id]);
+        $isNew = !$member->exists;
+        $member->role = $validated['role'];
+        $member->save();
 
         return response()->json([
-            'message' => __('Member successfully added.'),
-            'data' => $member->load('user'),
-        ]);
+            'message' => $isNew ? __('Member successfully added.') : __('Member role updated.'),
+            'data'    => $member->load('user:id,name,email'),
+        ], $isNew ? 201 : 200);
     }
 
-    public function destroy(Project $project, $memberId)
+    public function destroy(Request $request, Project $project, $memberId)
     {
-        $member = $project->members()->where('id', $memberId)->first();
-        
+        abort_unless($project->isManageableBy($request->user()), 403, __('Only the project owner or an admin can manage members.'));
+
+        $member = $project->members()->find($memberId);
+
         if (!$member) {
-            return response()->json(['message' => __('Member not found.')], 404);
+            return $this->notFound(__('Member not found.'));
         }
 
         $member->delete();

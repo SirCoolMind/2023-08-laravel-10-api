@@ -2,13 +2,16 @@
 
 namespace HafizRuslan\WorkProject\app\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 
 class MeetingNote extends Model
 {
     use HasFactory;
+
+    public const DISK = 'local';
 
     protected $table = 'wproject_meeting_notes';
 
@@ -21,6 +24,11 @@ class MeetingNote extends Model
         'file_path',
     ];
 
+    // The stored path is an internal detail; the raw text can be large, so it is only sent on request.
+    protected $hidden = [
+        'file_path',
+    ];
+
     public function project()
     {
         return $this->belongsTo(Project::class, 'project_id');
@@ -29,5 +37,17 @@ class MeetingNote extends Model
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function deleteFile(): void
+    {
+        if ($this->file_path) {
+            Storage::disk(self::DISK)->delete($this->file_path);
+        }
+    }
+
+    protected static function booted()
+    {
+        static::deleted(fn (MeetingNote $note) => $note->deleteFile());
     }
 }

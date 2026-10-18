@@ -2,35 +2,42 @@
 
 namespace HafizRuslan\WorkProject\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use HafizRuslan\WorkProject\app\Models\Project;
 use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
 
 class ProjectController extends Controller
 {
+    private const SORTABLE = ['name', 'company', 'created_at', 'updated_at'];
+
     public function index()
     {
-        $sortBy = request()->input('sort_by', 'name');
-        $descending = request()->input('order_by') == 'desc' ? 'DESC' : 'ASC';
+        $sortBy = in_array(request()->input('sort_by'), self::SORTABLE, true) ? request()->input('sort_by') : 'name';
         $search = request()->input('q');
 
-        $query = Project::with('members.user');
-        if ($search) {
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        $records = $query->orderBy($sortBy, $descending)
-            ->paginate(request()->input('rows_per_page', 10));
+        $records = Project::accessibleBy()
+            ->with('members.user:id,name,email')
+            ->withCount(['members', 'notes'])
+            ->when($search, function ($query) use ($search) {
+                $query->where(fn ($query) => $query
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('company', 'like', "%{$search}%"));
+            })
+            ->orderBy($sortBy, $this->sortDirection())
+            ->paginate($this->perPage(10));
 
         return response()->json($records);
     }
 
     public function show($id)
     {
-        $record = Project::with('members.user')->find($id);
+        $record = Project::accessibleBy()
+            ->with('members.user:id,name,email')
+            ->withCount(['members', 'notes'])
+            ->find($id);
 
         if (!$record) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
         return response()->json(['data' => $record]);
@@ -38,50 +45,59 @@ class ProjectController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'company' => 'nullable|string|max:255',
-        ]);
+        $validated = $request->validate($this->rules());
 
-        $project = Project::create($request->only(['name', 'description', 'company']));
+        $project = Project::create([...$validated, 'user_id' => $request->user()->id]);
 
         return response()->json([
             'message' => __('Record successfully created.'),
-            'data' => $project,
-        ]);
+            'data'    => $project->loadCount(['members', 'notes']),
+        ], 201);
     }
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'company' => 'nullable|string|max:255',
-        ]);
+        $project = Project::accessibleBy()->find($id);
 
-        $project = Project::find($id);
         if (!$project) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
         }
 
-        $project->update($request->only(['name', 'description', 'company']));
+        if (!$project->isManageableBy($request->user())) {
+            return response()->json(['message' => __('Only the project owner or an admin can edit this project.')], 403);
+        }
+
+        $project->update($request->validate($this->rules()));
 
         return response()->json([
             'message' => __('Record successfully updated.'),
-            'data' => $project,
+            'data'    => $project->load('members.user:id,name,email')->loadCount(['members', 'notes']),
         ]);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $project = Project::find($id);
+        $project = Project::accessibleBy()->find($id);
+
         if (!$project) {
-            return response()->json(['message' => __('Record not found.')], 404);
+            return $this->notFound();
+        }
+
+        if ((int) $project->user_id !== (int) $request->user()->id) {
+            return response()->json(['message' => __('Only the project owner can delete this project.')], 403);
         }
 
         $project->delete();
 
         return response()->json(['message' => __('Record successfully deleted.')]);
+    }
+
+    private function rules(): array
+    {
+        return [
+            'name'        => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'company'     => ['nullable', 'string', 'max:255'],
+        ];
     }
 }
