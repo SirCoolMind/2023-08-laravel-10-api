@@ -174,7 +174,7 @@ class MoneyTransactionExcelController extends Controller
         }
 
         $validator = \Validator::make($request->all(), [
-            'transaction_date'       => ['nullable', 'date'],
+            'transaction_date'       => ['nullable', 'date', 'after_or_equal:1970-01-02', 'before:2038-01-01'],
             'type'                   => ['required', Rule::in(array_column(FinanceTypeEnum::cases(), 'value'))],
             'description'            => ['nullable', 'string', 'max:255'],
             'money_account_name'     => ['nullable', 'string', 'max:255'],
@@ -190,7 +190,7 @@ class MoneyTransactionExcelController extends Controller
 
         $record->amount = $cents === null ? null : $cents / 100;
         $record->transaction_date = $request->filled('transaction_date')
-            ? Carbon::parse($request->input('transaction_date'))->format('Y-m-d')
+            ? Carbon::parse($request->input('transaction_date'))->setTimezone(config('app.timezone'))->format('Y-m-d')
             : null;
         $record->description = $request->input('description');
         $record->type = strtoupper($request->input('type'));

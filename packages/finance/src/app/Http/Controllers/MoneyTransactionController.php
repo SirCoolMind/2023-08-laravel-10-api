@@ -175,12 +175,17 @@ class MoneyTransactionController extends Controller
         $userId = Auth::id();
 
         return Validator::make($request->all(), [
-            'amount'               => ['required', new MoneyAmount()],
-            'transaction_date'     => ['required', 'date'],
-            'description'          => ['nullable', 'string', 'max:255'],
-            'type.id'              => ['required', new Enum(FinanceTypeEnum::class)],
-            'money_account.id'     => ['required', Rule::exists('money_accounts', 'id')->where('user_id', $userId)],
-            'money_category.id'    => ['required', Rule::exists('money_categories', 'id')->where('user_id', $userId)],
+            'amount'            => ['required', new MoneyAmount()],
+            'transaction_date'  => ['required', 'date', 'after_or_equal:1970-01-02', 'before:2038-01-01'],
+            'description'       => ['nullable', 'string', 'max:255'],
+            'type.id'           => ['required', new Enum(FinanceTypeEnum::class)],
+            'money_account.id'  => ['required', Rule::exists('money_accounts', 'id')->where('user_id', $userId)],
+            'money_category.id' => [
+                'required',
+                Rule::exists('money_categories', 'id')
+                    ->where('user_id', $userId)
+                    ->where('type', $request->input('type.id')),
+            ],
             'money_subcategory.id' => [
                 'nullable',
                 Rule::exists('money_subcategories', 'id')

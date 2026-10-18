@@ -46,6 +46,49 @@ class KpopItemController extends Controller
         return KpopItemResource::collection($query->paginate($this->perPage()));
     }
 
+    /**
+     * Collection stats for the gallery header and the home dashboard.
+     */
+    public function summary()
+    {
+        $items = KpopItem::ownedBy();
+
+        $byArtist = KpopItem::ownedBy()
+            ->whereNotNull('artist_name')
+            ->groupBy('artist_name')
+            ->selectRaw('artist_name as name, COUNT(*) as total')
+            ->orderByDesc('total')
+            ->orderBy('artist_name')
+            ->get();
+
+        $byEra = KpopItem::ownedBy()
+            ->join('kpop_eras', 'kpop_eras.id', '=', 'kpop_items.kpop_era_id')
+            ->groupBy('kpop_eras.id', 'kpop_eras.name')
+            ->selectRaw('kpop_eras.id, kpop_eras.name, COUNT(*) as total')
+            ->orderByDesc('total')
+            ->orderBy('kpop_eras.name')
+            ->get();
+
+        $latest = KpopItem::ownedBy()
+            ->with($this->withRelations())
+            ->latest('id')
+            ->limit(6)
+            ->get();
+
+        return response()->json([
+            'data' => [
+                'total_items'   => (clone $items)->count(),
+                'total_spent'   => Money::fromCents((int) (clone $items)->sum('bought_price')),
+                'average_price' => Money::fromCents((int) round((clone $items)->whereNotNull('bought_price')->avg('bought_price') ?? 0)),
+                'artists_count' => $byArtist->count(),
+                'eras_count'    => $byEra->count(),
+                'by_artist'     => $byArtist->map(fn ($row) => ['name' => $row->name, 'total' => (int) $row->total]),
+                'by_era'        => $byEra->map(fn ($row) => ['id' => $row->id, 'name' => $row->name, 'total' => (int) $row->total]),
+                'latest'        => KpopItemResource::collection($latest),
+            ],
+        ]);
+    }
+
     public function show($id)
     {
         $record = KpopItem::ownedBy()->with($this->withRelations())->find($id);

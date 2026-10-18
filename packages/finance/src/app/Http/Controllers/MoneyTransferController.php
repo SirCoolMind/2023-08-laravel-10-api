@@ -160,7 +160,8 @@ class MoneyTransferController extends Controller
             $transaction->money_transfer_id = $record->id;
             $transaction->money_account_id = $accountId;
             $transaction->amount = $record->amount;
-            $transaction->transaction_date = $record->transaction_date;
+            // The model accessor returns a UTC ISO string; copy the stored local time instead.
+            $transaction->transaction_date = $record->getAttributes()['transaction_date'];
             $transaction->description = $record->description;
             $transaction->user_id = $record->user_id;
             $transaction->save();
@@ -207,7 +208,7 @@ class MoneyTransferController extends Controller
 
         return Validator::make($request->all(), [
             'amount'            => ['required', new MoneyAmount()],
-            'transaction_date'  => ['required', 'date'],
+            'transaction_date'  => ['required', 'date', 'after_or_equal:1970-01-02', 'before:2038-01-01'],
             'description'       => ['nullable', 'string', 'max:255'],
             'source_account.id' => ['required', $ownedAccount],
             'target_account.id' => ['required', $ownedAccount, 'different:source_account.id'],

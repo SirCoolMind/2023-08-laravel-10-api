@@ -26,7 +26,7 @@ class MoneyTransactionExcelBatch extends Model
     ];
 
     protected $casts = [
-        'transaction_date' => 'date',
+        'transaction_date' => 'date:Y-m-d',
         'is_valid'         => 'boolean',
         'amount'           => 'decimal:2',
     ];

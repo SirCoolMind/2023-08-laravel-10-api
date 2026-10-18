@@ -24,7 +24,7 @@ class KpopEraController extends Controller
 
         $records = KpopEra::query()
             ->with('versions')
-            ->withCount(['versions', 'items'])
+            ->withCount(['versions', 'items' => fn ($query) => $query->ownedBy()])
             ->when($search, fn ($query) => $query->where('kpop_eras.name', 'like', "%{$search}%"))
             ->orderBy($sortBy, $this->sortDirection())
             ->paginate($this->perPage());
@@ -135,7 +135,11 @@ class KpopEraController extends Controller
             $keptIds[] = $version->id;
         }
 
-        $usedIds = KpopItem::where('kpop_era_id', $record->id)->pluck('kpop_era_version_id')->all();
+        $usedIds = KpopItem::withTrashed()
+            ->where('kpop_era_id', $record->id)
+            ->whereNotNull('kpop_era_version_id')
+            ->pluck('kpop_era_version_id')
+            ->all();
 
         $record->versions()
             ->whereNotIn('id', $keptIds)

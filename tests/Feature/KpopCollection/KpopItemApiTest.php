@@ -94,6 +94,27 @@ class KpopItemApiTest extends TestCase
         $this->assertDatabaseHas('kpop_eras', ['id' => $era->id]);
     }
 
+    public function test_the_summary_counts_only_my_photocards()
+    {
+        [$era, $version] = $this->era();
+        $this->item(User::factory()->create(), $era, $version, 'Ningning');
+        $this->item($this->user, $era, $version, 'Karina')->forceFill(['bought_price' => 1250])->save();
+        $this->item($this->user, $era, $version, 'Karina')->forceFill(['bought_price' => 750])->save();
+        $this->item($this->user, $era, $version, 'Winter');
+
+        $this->getJson('/api/kpop/v1/admin/kpop-summary')
+            ->assertOk()
+            ->assertJsonPath('data.total_items', 3)
+            ->assertJsonPath('data.total_spent', '20.00')
+            ->assertJsonPath('data.average_price', '10.00')
+            ->assertJsonPath('data.artists_count', 2)
+            ->assertJsonPath('data.by_artist.0', ['name' => 'Karina', 'total' => 2])
+            ->assertJsonPath('data.by_era.0.total', 3)
+            ->assertJsonCount(3, 'data.latest');
+
+        $this->getJson('/api/kpop/v1/admin/kpop-era')->assertJsonPath('data.0.items_count', 3);
+    }
+
     private function era(string $name = 'Armageddon'): array
     {
         $id = $this->postJson('/api/kpop/v1/admin/kpop-era', [

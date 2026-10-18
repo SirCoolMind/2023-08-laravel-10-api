@@ -10,6 +10,7 @@ Route::group(['prefix' => 'api/kpop/v1'], function () {
     Route::group(['middleware' => ['auth:api']], function () {
         Route::apiResource('admin/kpop-era', KpopEraController::class);
         Route::apiResource('admin/kpop-era-version', KpopEraVersionController::class);
+        Route::get('admin/kpop-summary', [KpopItemController::class, 'summary']);
         Route::apiResource('admin/kpop-item', KpopItemController::class);
 
         Route::group([], base_path('packages/kpop-collection/src/routes/lookup.php'));

@@ -41,7 +41,7 @@ class MoneyTransactionBatchImport implements ToCollection, WithHeadingRow
                 'user_id'                => $this->userId,
                 'transaction_date'       => $this->parseDate($dateRaw),
                 'amount'                 => $cents === null ? null : $cents / 100,
-                'description'            => $row['description'] ?? null,
+                'description'            => $this->text($row['description'] ?? null),
                 'type'                   => strtoupper(trim((string) ($row['type_incomeexpense'] ?? $row['type'] ?? 'EXPENSE'))),
                 'money_account_name'     => $this->text($row['account_name'] ?? null),
                 'money_category_name'    => $this->text($row['category_name'] ?? null),
@@ -72,6 +72,7 @@ class MoneyTransactionBatchImport implements ToCollection, WithHeadingRow
     {
         $value = trim((string) $value);
 
-        return $value === '' ? null : $value;
+        // Columns are VARCHAR(255); MySQL strict mode would reject longer text.
+        return $value === '' ? null : mb_substr($value, 0, 255);
     }
 }
