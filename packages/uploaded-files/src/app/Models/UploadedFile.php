@@ -5,9 +5,9 @@ namespace SirCoolMind\UploadedFiles\app\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
-use Intervention\Image\Drivers\Gd\Encoders\JpegEncoder;
-use Intervention\Image\Drivers\Gd\Encoders\PngEncoder;
-use Intervention\Image\Drivers\Gd\Encoders\WebpEncoder;
+use Intervention\Image\Encoders\JpegEncoder;
+use Intervention\Image\Encoders\PngEncoder;
+use Intervention\Image\Encoders\WebpEncoder;
 use Intervention\Image\Laravel\Facades\Image;
 
 class UploadedFile extends Model
@@ -175,7 +175,7 @@ class UploadedFile extends Model
             // Check if the file is an image
             if (\Str::startsWith($file->getMimeType(), 'image/')) {
                 // Resize & compress image
-                $image = Image::read($file);
+                $image = Image::decodePath($file->getRealPath());
 
                 // Choose the correct encoder based on the file extension
                 $extension = strtolower($file->getClientOriginalExtension());
@@ -187,7 +187,7 @@ class UploadedFile extends Model
                 };
 
                 // Encode and store the image
-                \Storage::disk('public')->put($filePath, $image->encode($encoder));
+                \Storage::disk('public')->put($filePath, $image->encode($encoder)->toString());
             } else {
                 // Store non-image files normally
                 $filePath = $file->storeAs($pathName, $encryptedName, 'public');
@@ -222,11 +222,11 @@ class UploadedFile extends Model
     private static function resizeImage(\Illuminate\Http\UploadedFile $file, int $width, int $height): \Illuminate\Http\UploadedFile
     {
         // Use the configured driver (config/image.php, GD) instead of requiring Imagick.
-        $image = Image::read($file->getPathname())
+        $image = Image::decodePath($file->getPathname())
             ->cover($width, $height);
 
         $tempPath = sys_get_temp_dir().'/'.\Str::uuid().'.'.$file->getClientOriginalExtension();
-        $image->save($tempPath, $quality = 100);
+        $image->save($tempPath, quality: 100);
 
         return new \Illuminate\Http\UploadedFile(
             $tempPath,

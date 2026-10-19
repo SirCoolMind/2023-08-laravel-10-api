@@ -5,30 +5,28 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.1",
-        "dedoc/scramble": "^0.11.26",
-        "guzzlehttp/guzzle": "^7.2",
-        "hofmannsven/laravel-brevo": "^2.1",
-        "honeybadger-io/honeybadger-laravel": "^4.2",
-        "intervention/image-laravel": "^1.4",
-        "laravel/framework": "^10.10",
-        "laravel/passport": "^12.4",
-        "laravel/tinker": "^2.8",
-        "maatwebsite/excel": "^3.1",
+        "php": "^8.3",
+        "dedoc/scramble": "^0.13.49",
+        "guzzlehttp/guzzle": "^7.9",
+        "hofmannsven/laravel-brevo": "^2.2",
+        "honeybadger-io/honeybadger-laravel": "^5.1",
+        "intervention/image-laravel": "^4.1",
+        "laravel/framework": "^13.37",
+        "laravel/passport": "^13.10",
+        "laravel/tinker": "^3.0",
+        "maatwebsite/excel": "^4.0",
         "smalot/pdfparser": "^2.12",
-        "spatie/laravel-backup": "^8.8"
+        "spatie/laravel-backup": "^10.3"
     },
     "require-dev": {
-        "barryvdh/laravel-ide-helper": "^3.1",
-        "doctrine/dbal": "^3.0",
-        "fakerphp/faker": "^1.9.1",
-        "laravel/pint": "^1.0",
-        "laravel/sail": "^1.18",
-        "mockery/mockery": "^1.4.4",
-        "nunomaduro/collision": "^7.0",
-        "orangehill/iseed": "^3.0",
-        "phpunit/phpunit": "^10.1",
-        "spatie/laravel-ignition": "^2.0"
+        "barryvdh/laravel-ide-helper": "^3.7",
+        "fakerphp/faker": "^1.24",
+        "laravel/pint": "^1.32",
+        "laravel/sail": "^1.69",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.9",
+        "orangehill/iseed": "^3.8",
+        "phpunit/phpunit": "^12.5"
     },
     "autoload": {
         "psr-4": {
@@ -47,6 +45,10 @@
         }
     },
     "scripts": {
+        "test": [
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
@@ -59,6 +61,9 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi"
+        ],
+        "pre-package-uninstall": [
+            "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
         ]
     },
     "extra": {

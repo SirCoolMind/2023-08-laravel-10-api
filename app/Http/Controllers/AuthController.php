@@ -10,6 +10,7 @@ use App\Traits\HttpResponses;
 use Illuminate\Http\Request;
 use Laravel\Passport\Http\Controllers\AccessTokenController;
 use League\OAuth2\Server\Exception\OAuthServerException;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 class AuthController extends Controller
@@ -20,8 +21,12 @@ class AuthController extends Controller
      * Log in with the Passport password grant.
      * The grant is issued in-process so the SPA does not need the client secret or a second request.
      */
-    public function login(LoginUserRequest $request, ServerRequestInterface $serverRequest, AccessTokenController $tokenController)
-    {
+    public function login(
+        LoginUserRequest $request,
+        ServerRequestInterface $serverRequest,
+        ResponseInterface $serverResponse,
+        AccessTokenController $tokenController,
+    ) {
         $passportRequest = $serverRequest->withParsedBody([
             'scope'         => '*',
             'grant_type'    => 'password',
@@ -32,7 +37,7 @@ class AuthController extends Controller
         ]);
 
         try {
-            $tokenResponse = $tokenController->issueToken($passportRequest);
+            $tokenResponse = $tokenController->issueToken($passportRequest, $serverResponse);
         } catch (OAuthServerException|\Laravel\Passport\Exceptions\OAuthServerException) {
             return $this->invalidCredentials();
         } catch (\Throwable $e) {

@@ -47,12 +47,12 @@ class DemoSeeder extends Seeder
             'email_verified_at' => now(),
         ]);
 
-        $client = app(ClientRepository::class)->createPasswordGrantClient(null, 'Demo Password Grant Client', 'http://localhost', 'users');
+        $client = app(ClientRepository::class)->createPasswordGrantClient('Demo Password Grant Client', 'users', confidential: true);
 
         // Reseeding keeps working with the secret already in .env (the client is always id 1 after a fresh migrate).
+        // Passport hashes the secret on save and keeps the plain value in plainSecret.
         if (($secret = config('auth.passport_password_client_secret')) && (string) $client->id === (string) config('auth.passport_password_client_id')) {
             $client->forceFill(['secret' => $secret])->save();
-            $client->plainSecret = $secret;
         }
 
         $this->command?->info("Password grant client: PASSPORT_PASSWORD_CLIENT_ID={$client->id} PASSPORT_PASSWORD_CLIENT_SECRET={$client->plainSecret}");

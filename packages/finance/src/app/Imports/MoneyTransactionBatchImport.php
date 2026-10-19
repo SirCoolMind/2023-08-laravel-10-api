@@ -23,7 +23,7 @@ class MoneyTransactionBatchImport implements ToCollection, WithHeadingRow
         protected int|string|null $userId,
     ) {}
 
-    public function collection(Collection $rows)
+    public function collection(Collection $rows): void
     {
         foreach ($rows as $row) {
             $dateRaw = $row['date_yyyy_mm_dd'] ?? $row['date'] ?? null;

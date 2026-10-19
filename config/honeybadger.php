@@ -1,7 +1,10 @@
 <?php
 
 use Honeybadger\BulkEventDispatcher;
+use Honeybadger\Honeybadger;
 use Honeybadger\HoneybadgerLaravel\HoneybadgerLaravel;
+use Honeybadger\HoneybadgerLaravel\Middleware\AssignRequestId;
+use Honeybadger\HoneybadgerLaravel\Middleware\FlushEvents;
 
 return [
     /**
@@ -13,6 +16,19 @@ return [
      * Your personal authentication token. Get this from authentication tab in your User Settings page.
      */
     'personal_auth_token' => env('HONEYBADGER_PERSONAL_AUTH_TOKEN'),
+
+    /**
+     * The endpoint for the Honeybadger API.
+     * If you are using the EU region, set this to 'https://eu-api.honeybadger.io/'.
+     */
+    'endpoint' => env('HONEYBADGER_ENDPOINT', Honeybadger::API_URL),
+
+    /**
+     * The endpoint for the Honeybadger App.
+     * This is used to synchronize check-ins with Honeybadger.
+     * If you are using the EU region, set this to 'https://eu-app.honeybadger.io/'.
+     */
+    'app_endpoint' => env('HONEYBADGER_APP_ENDPOINT', Honeybadger::APP_URL),
 
     /**
      * The application environment.
@@ -117,7 +133,7 @@ return [
          * Events which should automatically be recorded by the Honeybadger client as breadcrumbs.
          * Note that to track redis events, you need to call `Redis::enableEvents()` in your app.
          */
-        'automatic' => HoneybadgerLaravel::DEFAULT_EVENTS,
+        'automatic' => HoneybadgerLaravel::DEFAULT_BREADCRUMB_EVENTS,
     ],
 
     /**
@@ -146,9 +162,19 @@ return [
         'dispatch_interval_seconds' => BulkEventDispatcher::DISPATCH_INTERVAL_SECONDS,
 
         /**
+         * The percentage of events to send
+         */
+        'sample_rate' => 100,
+
+        /**
          * Events which should automatically be sent to Honeybadger Insights.
          * Note that to track redis events, you need to call `Redis::enableEvents()` in your app.
          */
         'automatic' => HoneybadgerLaravel::DEFAULT_EVENTS,
+    ],
+
+    'middleware' => [
+        AssignRequestId::class,
+        FlushEvents::class,
     ],
 ];
