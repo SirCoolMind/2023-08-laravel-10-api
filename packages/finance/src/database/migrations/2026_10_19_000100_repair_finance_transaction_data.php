@@ -1,6 +1,6 @@
 <?php
 
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
+use HafizRuslan\Finance\app\Support\AccountBalance;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -39,7 +39,7 @@ return new class() extends Migration
             $earliest = DB::table('money_transactions')->min('transaction_date');
 
             if ($earliest) {
-                ProcessAccountBalance::dispatchSync(null, substr((string) $earliest, 0, 10));
+                AccountBalance::rebuildAll(substr((string) $earliest, 0, 10));
             }
         }
     }

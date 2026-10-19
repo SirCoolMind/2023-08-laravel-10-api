@@ -7,10 +7,10 @@ use App\Rules\MoneyAmount;
 use App\Support\Money;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Http\Resources\MoneyTransferResource;
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyCategory;
 use HafizRuslan\Finance\app\Models\MoneyTransaction;
 use HafizRuslan\Finance\app\Models\MoneyTransfer;
+use HafizRuslan\Finance\app\Support\AccountBalance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -78,14 +78,14 @@ class MoneyTransferController extends Controller
 
         try {
             DB::transaction(function () use ($record) {
-                $accountIds = array_unique(array_filter([$record->source_account_id, $record->target_account_id]));
+                $accountIds = [$record->source_account_id, $record->target_account_id];
                 $date = $record->getTransactionDateInYmd();
 
                 $record->sourceTransaction?->delete();
                 $record->targetTransaction?->delete();
                 $record->delete();
 
-                $this->recalculateAfterCommit($accountIds, $date);
+                AccountBalance::recalculate($accountIds, $date);
             });
         } catch (\Throwable $th) {
             return $this->serverError($th, __('Error deleting record.'));
@@ -109,13 +109,10 @@ class MoneyTransferController extends Controller
                 $record = $this->setRecord($request, $record);
                 $this->setTransactionItems($record);
 
-                $accountIds = array_unique(array_filter([
-                    ...$previousAccountIds,
-                    $record->source_account_id,
-                    $record->target_account_id,
-                ]));
-                $fromDate = collect([$previousDate, $record->getTransactionDateInYmd()])->filter()->min();
-                $this->recalculateAfterCommit($accountIds, $fromDate);
+                AccountBalance::recalculate(
+                    [...$previousAccountIds, $record->source_account_id, $record->target_account_id],
+                    collect([$previousDate, $record->getTransactionDateInYmd()])->filter()->min(),
+                );
 
                 return $record;
             });
@@ -166,15 +163,6 @@ class MoneyTransferController extends Controller
             $transaction->user_id = $record->user_id;
             $transaction->save();
         }
-    }
-
-    private function recalculateAfterCommit(array $accountIds, ?string $fromDate): void
-    {
-        DB::afterCommit(function () use ($accountIds, $fromDate) {
-            foreach ($accountIds as $accountId) {
-                ProcessAccountBalance::dispatch($accountId, $fromDate);
-            }
-        });
     }
 
     private function transferCategory(FinanceTypeEnum $type, int|string $userId): MoneyCategory

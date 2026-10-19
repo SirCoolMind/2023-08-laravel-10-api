@@ -7,11 +7,11 @@ use App\Support\Money;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Exports\MoneyTransactionTemplateExport;
 use HafizRuslan\Finance\app\Imports\MoneyTransactionBatchImport;
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
 use HafizRuslan\Finance\app\Models\MoneyCategory;
 use HafizRuslan\Finance\app\Models\MoneyTransaction;
 use HafizRuslan\Finance\app\Models\MoneyTransactionExcelBatch;
+use HafizRuslan\Finance\app\Support\AccountBalance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -136,11 +136,9 @@ class MoneyTransactionExcelController extends Controller
                 $this->batchQuery($batchNo)->delete();
 
                 // One recalculation per account, from its earliest imported date.
-                DB::afterCommit(function () use ($earliestDateByAccount) {
-                    foreach ($earliestDateByAccount as $accountId => $date) {
-                        ProcessAccountBalance::dispatch($accountId, $date);
-                    }
-                });
+                foreach ($earliestDateByAccount as $accountId => $date) {
+                    AccountBalance::recalculate($accountId, $date);
+                }
 
                 return $importedCount;
             });

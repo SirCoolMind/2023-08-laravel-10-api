@@ -3,8 +3,8 @@
 namespace HafizRuslan\Finance\app\Console\Commands;
 
 use Carbon\Carbon;
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
+use HafizRuslan\Finance\app\Support\AccountBalance;
 use Illuminate\Console\Command;
 
 class DispatchDailyBalanceJob extends Command
@@ -26,8 +26,8 @@ class DispatchDailyBalanceJob extends Command
 
         $this->info("START Dispatch balance job for all accounts on {$date}.");
 
-        MoneyAccount::cursor()->each(function ($account) use ($date) {
-            ProcessAccountBalance::dispatch($account->id, $date);
+        MoneyAccount::query()->select('id')->chunkById(500, function ($accounts) use ($date) {
+            AccountBalance::recalculate($accounts->modelKeys(), $date);
         });
 
         $this->info("END Dispatched balance job for all accounts on {$date}.");

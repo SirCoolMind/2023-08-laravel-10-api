@@ -2,97 +2,90 @@
 
 namespace HafizRuslan\Finance\app\Jobs;
 
-use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
-use HafizRuslan\Finance\app\Models\MoneyBalance;
-use HafizRuslan\Finance\app\Models\MoneyTransaction;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Foundation\Bus\Dispatchable;
-use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels;
+use HafizRuslan\Finance\app\Support\AccountBalance;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\Backoff;
+use Illuminate\Queue\Attributes\DebounceFor;
+use Illuminate\Queue\Attributes\MaxExceptions;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
- * Rebuild the daily closing balance of an account (or every account) from a given date until today.
+ * Rebuild the daily closing balances of one account from a date until today.
+ *
+ * Dispatch it through AccountBalance::recalculate(), which also records the earliest affected date.
+ * - Debounced per account: while changes keep arriving, only the last queued job runs (at most 30 s late).
+ * - The job starts from the earliest pending date, so the jobs it superseded are covered too.
+ * - One rebuild per account at a time; an overlapping job waits and retries.
+ * - Queued after the database commit, so it always reads the committed transactions.
  */
-class ProcessAccountBalance implements ShouldQueue
+#[DebounceFor(3, maxWait: 30)]
+#[Backoff(5)]
+#[MaxExceptions(3)]
+class ProcessAccountBalance implements ShouldQueueAfterCommit
 {
-    use Dispatchable;
-    use InteractsWithQueue;
     use Queueable;
-    use SerializesModels;
 
-    protected ?int $accountId;
+    public string $startDate;
 
-    protected Carbon $startDate;
-
-    public function __construct(?int $accountId = null, ?string $startDate = null)
+    public function __construct(public int $accountId, ?string $startDate = null)
     {
-        $this->accountId = $accountId;
-        $this->startDate = Carbon::parse($startDate ?? now()->toDateString())->startOfDay();
+        $this->startDate = Carbon::parse($startDate ?? now())->toDateString();
+    }
+
+    public function debounceId(): string
+    {
+        return (string) $this->accountId;
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return [
+            (new WithoutOverlapping("finance-balance:{$this->accountId}"))->releaseAfter(5)->expireAfter(300),
+        ];
+    }
+
+    /**
+     * Waiting for an overlapping rebuild counts as an attempt, so retry by time instead of by count.
+     */
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addMinutes(15);
     }
 
     public function handle(): void
     {
-        Log::info('Finance ProcessAccountBalance', [
-            'account_id' => $this->accountId,
-            'start_date' => $this->startDate->toDateString(),
-        ]);
+        $account = MoneyAccount::find($this->accountId);
+        $pending = AccountBalance::pendingFrom($this->accountId);
 
-        if ($this->accountId) {
-            $account = MoneyAccount::find($this->accountId);
-
-            // The account may have been deleted between dispatch and handling.
-            if ($account) {
-                $this->setBalance($account);
-            }
+        // The account may have been deleted between dispatch and handling.
+        if (!$account) {
+            AccountBalance::clearPending($this->accountId, $pending);
 
             return;
         }
 
-        MoneyAccount::query()->each(fn (MoneyAccount $account) => $this->setBalance($account));
+        $from = $pending !== null && $pending < $this->startDate ? $pending : $this->startDate;
+
+        AccountBalance::rebuild($account, $from);
+        AccountBalance::clearPending($this->accountId, $pending);
+
+        Log::debug('Finance balance rebuilt', ['account_id' => $this->accountId, 'from' => $from]);
     }
 
-    private function setBalance(MoneyAccount $account): void
+    public function failed(?Throwable $exception): void
     {
-        $signedAmount = DB::raw("CASE WHEN type = '".FinanceTypeEnum::INCOME->value."' THEN amount ELSE -amount END");
-
-        // Opening balance: everything before the start date, summed in the database.
-        $runningBalance = (int) MoneyTransaction::query()
-            ->where('money_account_id', $account->id)
-            ->where('transaction_date', '<', $this->startDate)
-            ->sum($signedAmount);
-
-        // Net movement per day from the start date onward.
-        $dailyMovement = MoneyTransaction::query()
-            ->where('money_account_id', $account->id)
-            ->where('transaction_date', '>=', $this->startDate)
-            ->get(['transaction_date', 'type', 'amount'])
-            ->groupBy(fn (MoneyTransaction $txn) => Carbon::parse($txn->getRawOriginal('transaction_date'))->toDateString())
-            ->map(fn ($txns) => $txns->sum(fn (MoneyTransaction $txn) => $txn->type === FinanceTypeEnum::INCOME ? $txn->amount : -$txn->amount));
-
-        $rows = [];
-        $now = now()->toDateTimeString();
-        $end = now()->endOfDay();
-
-        for ($current = $this->startDate->copy(); $current <= $end; $current->addDay()) {
-            $runningBalance += $dailyMovement[$current->toDateString()] ?? 0;
-
-            $rows[] = [
-                'money_account_id' => $account->id,
-                'transaction_date' => $current->toDateTimeString(),
-                'balance'          => $runningBalance,
-                'user_id'          => $account->user_id,
-                'created_at'       => $now,
-                'updated_at'       => $now,
-            ];
-        }
-
-        foreach (array_chunk($rows, 500) as $chunk) {
-            MoneyBalance::upsert($chunk, ['transaction_date', 'money_account_id'], ['balance', 'user_id', 'updated_at']);
-        }
+        Log::error('Finance balance rebuild failed', [
+            'account_id' => $this->accountId,
+            'from'       => $this->startDate,
+            'error'      => $exception?->getMessage(),
+        ]);
     }
 }

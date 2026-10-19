@@ -7,8 +7,8 @@ use App\Rules\MoneyAmount;
 use App\Support\Money;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\app\Http\Resources\MoneyTransactionResource;
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyTransaction;
+use HafizRuslan\Finance\app\Support\AccountBalance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -124,9 +124,7 @@ class MoneyTransactionController extends Controller
 
         $record->delete();
 
-        if ($accountId) {
-            ProcessAccountBalance::dispatch($accountId, $date);
-        }
+        AccountBalance::recalculate($accountId, $date);
 
         return response()->json(['message' => __('Record successfully deleted.')]);
     }
@@ -153,14 +151,10 @@ class MoneyTransactionController extends Controller
         }
 
         // Recalculate balances from the earliest affected date, for both old and new account.
-        $accountIds = array_unique(array_filter([$originalAccountId, $record->money_account_id]));
-        $fromDate = collect([$originalDate, $record->getTransactionDateInYmd()])->filter()->min();
-
-        DB::afterCommit(function () use ($accountIds, $fromDate) {
-            foreach ($accountIds as $accountId) {
-                ProcessAccountBalance::dispatch($accountId, $fromDate);
-            }
-        });
+        AccountBalance::recalculate(
+            [$originalAccountId, $record->money_account_id],
+            collect([$originalDate, $record->getTransactionDateInYmd()])->filter()->min(),
+        );
 
         return $record;
     }
