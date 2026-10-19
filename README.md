@@ -1,4 +1,4 @@
-# Trackify API (Laravel 10)
+# Trackify API (Laravel 13)
 
 The API behind **Trackify**, a personal tracker with three modules:
 
@@ -14,7 +14,7 @@ Every record is private to the user who created it. Work projects are also visib
 
 ## Requirements
 
-- PHP 8.1 or newer (8.3 recommended) with `gd`, `pdo_mysql` or `pdo_sqlite`, `mbstring` and `zip`
+- PHP 8.3 or newer with `gd`, `pdo_mysql` or `pdo_sqlite`, `mbstring` and `zip`
 - Composer 2
 - MySQL 8, or SQLite for local tries
 
@@ -40,8 +40,23 @@ Then set these in `.env`:
 | `GOOGLE_AI_STUDIO_MODEL` | Optional, default `gemini-2.5-flash` |
 | `GOOGLE_AI_STUDIO_TIMEOUT` | Optional, seconds, default `60` |
 | `PUBLIC_DISK_ROOT`, `LOCAL_DISK_ROOT` | Optional. Move the `public` / `local` disks elsewhere, e.g. for a throwaway demo. |
+| `QUEUE_CONNECTION` | Default `sync`. Set `database` (or `redis`) to move balance rebuilds and AI summaries off the request, then run a worker. |
+| `BACKUP_NOTIFICATION_EMAIL` | Optional. Where `spatie/laravel-backup` sends its reports. |
 
-Run the scheduler (`php artisan schedule:run` every minute). It rebuilds daily account balances at 01:00 (`finance-balance:daily`). Balances are also recalculated after every change, through the queue.
+Laravel 13 renamed a few variables. `CACHE_STORE` (was `CACHE_DRIVER`) and `DB_URL` (was `DATABASE_URL`) still fall back to the old names. `MAIL_ENCRYPTION` is no longer read. STARTTLS on port 587 is automatic, so set `MAIL_SCHEME=smtps` only for port 465.
+
+Run the scheduler (`php artisan schedule:run` every minute). It rebuilds daily account balances at 01:00 (`finance-balance:daily`) and backs up the database at 01:00 (`backup:run --only-db`, cleaned at 01:30).
+
+### Queue
+
+Two kinds of work go through the queue. With the default `sync` connection they run inside the request. With a real connection, run a worker:
+
+```bash
+php artisan queue:work --tries=3
+```
+
+- **Account balances.** Every change to a transaction, transfer or Excel import asks for its accounts to be rebuilt from the earliest changed date. Requests for the same account are debounced (3 s, at most 30 s). Only one rebuild runs per account at a time, and an earlier date that arrives during a rebuild is picked up by the next one.
+- **Meeting-note summaries.** Uploads return straight away with `summary_status: "pending"`, and the SPA polls until it becomes `done` or `failed`. Timeouts, rate limits (429) and Gemini server errors are retried after 30 s and then 120 s. Other errors fail at once. Regenerating a note that is already queued does nothing.
 
 ### Demo data
 
@@ -61,7 +76,18 @@ The seeder creates a password-grant client. If `PASSPORT_PASSWORD_CLIENT_ID` and
 
 ## Upgrading an existing install
 
-New migrations in this release (run `php artisan migrate`):
+This release moves the app from Laravel 10 to **Laravel 13** (PHP 8.3, Passport 13, Laravel Excel 4, Intervention Image 4). After pulling:
+
+```bash
+composer install
+php artisan migrate
+php artisan optimize:clear
+```
+
+New migrations in this release:
+
+- **Passport 13 OAuth tables**: `oauth_clients` moves to the new schema (`owner`, `redirect_uris`, `grant_types`). Plain-text client secrets are hashed, and `oauth_personal_access_clients` is dropped. Keep the plain secret in `PASSPORT_PASSWORD_CLIENT_SECRET`, because it can no longer be read back from the database.
+- **`wproject_meeting_notes.summary_status`**: notes that already have a summary are marked `done`.
 
 - **`wproject_projects.user_id` and `tasks.user_id`**: projects and tasks now have an owner. Existing rows go to the first user.
 - **Finance data repair**:
@@ -86,6 +112,8 @@ The feature tests run on in-memory SQLite and cover:
 - photocards and eras
 - projects, members and notes
 - tasks and account settings
+- the balance and summary queues (on a database queue with a real worker)
+- the Passport 13 table upgrade
 
 CI runs them on every push (`.github/workflows/tests.yml`).
 
@@ -107,5 +135,4 @@ A Postman collection is included: `laravel-10-api.postman_collection.json`.
 
 ## Notes
 
-- Laravel 10 is past its security-support window. The `main-laravel-12` branch is the starting point for the upgrade.
 - K-pop eras and versions are a shared catalog. Any signed-in user can edit them.
