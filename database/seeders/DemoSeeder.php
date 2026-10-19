@@ -4,11 +4,11 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
 use HafizRuslan\Finance\app\Models\MoneyAccount;
 use HafizRuslan\Finance\app\Models\MoneyCategory;
 use HafizRuslan\Finance\app\Models\MoneyTransaction;
 use HafizRuslan\Finance\app\Models\MoneyTransfer;
+use HafizRuslan\Finance\app\Support\AccountBalance;
 use HafizRuslan\KpopCollection\app\Models\KpopEra;
 use HafizRuslan\KpopCollection\app\Models\KpopEraVersion;
 use HafizRuslan\KpopCollection\app\Models\KpopItem;
@@ -125,7 +125,7 @@ class DemoSeeder extends Seeder
         }
 
         foreach ($accounts as $account) {
-            ProcessAccountBalance::dispatchSync($account->id, $start->toDateString());
+            AccountBalance::rebuild($account, $start);
         }
     }
 
@@ -304,11 +304,12 @@ class DemoSeeder extends Seeder
 
             foreach (array_slice($this->notes(), 0, 3 - $index) as $offset => [$title, $content, $summary]) {
                 $note = $project->notes()->create([
-                    'created_by' => $user->id,
-                    'title'      => $title,
-                    'content'    => $content,
-                    'ai_summary' => $summary,
-                    'file_path'  => tap('meeting_notes/'.Str::uuid().'.md', fn ($path) => Storage::disk(MeetingNote::DISK)->put($path, "# {$title}
+                    'created_by'     => $user->id,
+                    'title'          => $title,
+                    'content'        => $content,
+                    'ai_summary'     => $summary,
+                    'summary_status' => MeetingNote::SUMMARY_DONE,
+                    'file_path'      => tap('meeting_notes/'.Str::uuid().'.md', fn ($path) => Storage::disk(MeetingNote::DISK)->put($path, "# {$title}
 
 {$content}
 ")),

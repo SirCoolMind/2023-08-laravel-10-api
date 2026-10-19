@@ -13,6 +13,13 @@ class MeetingNote extends Model
 
     public const DISK = 'local';
 
+    // summary_status values; null means no summary was requested (AI is not configured).
+    public const SUMMARY_PENDING = 'pending';
+
+    public const SUMMARY_DONE = 'done';
+
+    public const SUMMARY_FAILED = 'failed';
+
     protected $table = 'wproject_meeting_notes';
 
     protected $fillable = [
@@ -21,6 +28,7 @@ class MeetingNote extends Model
         'title',
         'content',
         'ai_summary',
+        'summary_status',
         'file_path',
     ];
 

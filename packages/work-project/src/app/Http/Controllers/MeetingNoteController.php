@@ -3,6 +3,7 @@
 namespace HafizRuslan\WorkProject\app\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use HafizRuslan\WorkProject\app\Jobs\SummarizeMeetingNote;
 use HafizRuslan\WorkProject\app\Models\MeetingNote;
 use HafizRuslan\WorkProject\app\Models\Project;
 use HafizRuslan\WorkProject\app\Services\MeetingNoteSummarizer;
@@ -16,7 +17,7 @@ class MeetingNoteController extends Controller
     private const MAX_TEXT_LENGTH = 30000;
 
     // Listing columns: the full extracted text is only returned by show(). file_path stays hidden but drives has_file.
-    private const LIST_COLUMNS = ['id', 'project_id', 'created_by', 'title', 'ai_summary', 'file_path', 'created_at', 'updated_at'];
+    private const LIST_COLUMNS = ['id', 'project_id', 'created_by', 'title', 'ai_summary', 'summary_status', 'file_path', 'created_at', 'updated_at'];
 
     public function index(Project $project)
     {
@@ -93,19 +94,28 @@ class MeetingNoteController extends Controller
         }
 
         $note = $project->notes()->create([
-            'created_by' => $request->user()->id,
-            'title'      => $request->input('title'),
-            'content'    => $text,
-            'ai_summary' => $summarizer->summarize($text),
-            'file_path'  => $file->store('meeting_notes', MeetingNote::DISK),
+            'created_by'     => $request->user()->id,
+            'title'          => $request->input('title'),
+            'content'        => $text,
+            'summary_status' => $summarizer->isEnabled() ? MeetingNote::SUMMARY_PENDING : null,
+            'file_path'      => $file->store('meeting_notes', MeetingNote::DISK),
         ]);
 
+        if ($summarizer->isEnabled()) {
+            SummarizeMeetingNote::dispatch($note);
+        }
+
+        // On the sync queue the summary is already there; on a real queue it is still pending.
+        $note->refresh()->load('creator:id,name');
+
         return response()->json([
-            'message' => $note->ai_summary || !$summarizer->isEnabled()
-                ? __('Meeting note uploaded and processed.')
-                : __('Meeting note uploaded, but the AI summary could not be generated.'),
+            'message' => match ($note->summary_status) {
+                MeetingNote::SUMMARY_PENDING => __('Meeting note uploaded. The AI summary will appear shortly.'),
+                MeetingNote::SUMMARY_FAILED  => __('Meeting note uploaded, but the AI summary could not be generated.'),
+                default                      => __('Meeting note uploaded and processed.'),
+            },
             'ai_enabled' => $summarizer->isEnabled(),
-            'data'       => $note->load('creator:id,name'),
+            'data'       => $note,
         ], 201);
     }
 
@@ -123,18 +133,15 @@ class MeetingNoteController extends Controller
             return response()->json(['message' => __('AI summary is not configured on the server.')], 422);
         }
 
-        $summary = $summarizer->summarize((string) $note->content);
+        $note->update(['summary_status' => MeetingNote::SUMMARY_PENDING]);
+        SummarizeMeetingNote::dispatch($note);
+        $note->refresh()->load('creator:id,name');
 
-        if (!$summary) {
-            return response()->json(['message' => __('The AI summary could not be generated. Please try again later.')], 502);
-        }
-
-        $note->update(['ai_summary' => $summary]);
-
-        return response()->json([
-            'message' => __('Summary regenerated.'),
-            'data'    => $note->load('creator:id,name'),
-        ]);
+        return match ($note->summary_status) {
+            MeetingNote::SUMMARY_DONE   => response()->json(['message' => __('Summary regenerated.'), 'data' => $note]),
+            MeetingNote::SUMMARY_FAILED => response()->json(['message' => __('The AI summary could not be generated. Please try again later.'), 'data' => $note], 502),
+            default                     => response()->json(['message' => __('Generating a new summary.'), 'data' => $note], 202),
+        };
     }
 
     public function download(Project $project, $noteId)

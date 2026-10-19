@@ -3,11 +3,10 @@
 namespace HafizRuslan\WorkProject\app\Services;
 
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Summarise meeting notes with Google Gemini (AI Studio).
- * Returns null when no API key is configured or the call fails, so uploads never break because of AI.
+ * Called from the SummarizeMeetingNote job, so a slow or failing AI call never holds up an upload.
  */
 class MeetingNoteSummarizer
 {
@@ -30,14 +29,26 @@ class MeetingNoteSummarizer
         return filled(config('services.gemini.key'));
     }
 
-    public function summarize(string $text): ?string
+    public function timeout(): int
     {
-        if (!$this->isEnabled() || blank($text)) {
-            return null;
+        return (int) config('services.gemini.timeout', 60);
+    }
+
+    /**
+     * @throws SummaryFailed
+     */
+    public function summarize(string $text): string
+    {
+        if (!$this->isEnabled()) {
+            throw new SummaryFailed('AI summary is not configured.', retryable: false);
+        }
+
+        if (blank($text)) {
+            throw new SummaryFailed('The note has no text to summarise.', retryable: false);
         }
 
         try {
-            $response = Http::timeout((int) config('services.gemini.timeout', 60))
+            $response = Http::timeout($this->timeout())
                 ->withHeaders(['x-goog-api-key' => config('services.gemini.key')])
                 ->post(sprintf(self::ENDPOINT, config('services.gemini.model')), [
                     'contents' => [
@@ -45,20 +56,25 @@ class MeetingNoteSummarizer
                     ],
                 ]);
         } catch (\Throwable $e) {
-            Log::warning('MeetingNoteSummarizer request failed', ['error' => $e->getMessage()]);
-
-            return null;
+            throw new SummaryFailed('Gemini request failed: '.$e->getMessage(), retryable: true);
         }
 
         if (!$response->successful()) {
-            Log::warning('MeetingNoteSummarizer returned an error', [
-                'status' => $response->status(),
-                'body'   => $response->json('error.message'),
-            ]);
+            $status = $response->status();
 
-            return null;
+            throw new SummaryFailed(
+                "Gemini returned {$status}: ".($response->json('error.message') ?? 'no message'),
+                retryable: $status === 429 || $status >= 500,
+            );
         }
 
-        return $response->json('candidates.0.content.parts.0.text');
+        $summary = $response->json('candidates.0.content.parts.0.text');
+
+        if (blank($summary)) {
+            // Usually a safety block or an empty candidate; asking again rarely helps.
+            throw new SummaryFailed('Gemini returned no summary text.', retryable: false);
+        }
+
+        return $summary;
     }
 }
