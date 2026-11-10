@@ -61,19 +61,31 @@ php artisan queue:work --tries=3
 
 ### Demo data
 
+On `APP_ENV=local`:
+
 ```bash
-php artisan migrate:fresh --seeder=DemoSeeder
+php artisan migrate --seed
 ```
 
-Sign in as **demo@example.com** / **password**. You get:
+It is safe on a database that already has data: nothing is wiped or replaced, and running it again only resets the personas below. It refuses to run outside local.
 
-- six months of finance history (salary, bills, daily spending, monthly transfers)
-- 29 photocards across four eras
-- three work projects with members and summarised meeting notes
+The login page (on a dev build) lists these personas. Click one to sign in. They all use the password **password**:
 
-The seeder creates a password-grant client. If `PASSPORT_PASSWORD_CLIENT_ID` and `PASSPORT_PASSWORD_CLIENT_SECRET` are already set, it reuses that secret, so logins keep working after a reseed.
+| Persona | Email | Role |
+| --- | --- | --- |
+| Hafiz Demo | demo@example.com | Owner of the demo data and projects |
+| Kumar Selvam | kumar@example.com | Admin of a project |
+| Aisyah Rahman | aisyah@example.com | Manager of the projects |
+| Daniel Lim | daniel@example.com | Staff on two projects |
+| New User | new@example.com | Fresh user with no data |
 
-`migrate:fresh` wipes the database. Only run it against a database you can throw away.
+The demo user gets six months of finance history, 29 photocards across four eras, and three work projects with members and summarised meeting notes.
+
+The seeder only creates a password-grant client when the configured one is missing, for example after `migrate:fresh`. It then reuses the secret already in `PASSPORT_PASSWORD_CLIENT_SECRET`, so logins keep working.
+
+### Health check
+
+`GET /api/healthz` returns `{"status":"ok"}`, or `503 {"status":"down"}` when the database is unreachable. The login page uses it to show `API offline` or `Service unavailable`. On local it also reports the database state and the personas.
 
 ## Upgrading an existing install
 

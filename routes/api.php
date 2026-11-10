@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\CompleteTaskController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\HealthzController;
 use App\Http\Controllers\UserSettingAccountController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Route;
 */
 
 // Public
+Route::get('/healthz', HealthzController::class);
+
 Route::post('/login', [AuthController::class, 'login'])
     ->middleware('throttle:5,1'); // max 5 attempts per minute per IP
 

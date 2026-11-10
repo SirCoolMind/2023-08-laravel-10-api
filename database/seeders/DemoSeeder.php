@@ -21,41 +21,121 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
+use Laravel\Passport\Passport;
+use RuntimeException;
 
+/**
+ * Local personas and demo data for trying the SPA end to end. Safe to run on a database that already has data:
+ *
+ *   php artisan migrate --seed
+ *
+ * Every persona signs in with the password "password" (the login page lists them on local).
+ * The demo data is only created together with the demo user, so running it again only refreshes the personas.
+ */
 class DemoSeeder extends Seeder
 {
     public const EMAIL = 'demo@example.com';
 
     public const PASSWORD = 'password';
 
+    /** email => [name, role label]. The admin, manager and staff roles are their membership of the demo projects. */
+    public const PERSONAS = [
+        self::EMAIL          => ['Hafiz Demo', 'Owner'],
+        'kumar@example.com'  => ['Kumar Selvam', 'Admin'],
+        'aisyah@example.com' => ['Aisyah Rahman', 'Manager'],
+        'daniel@example.com' => ['Daniel Lim', 'Staff'],
+        'new@example.com'    => ['New User', 'Fresh user'],
+    ];
+
+    /** Category => [type, description, [subcategory => description]], a copy of the reference list for the demo user. */
+    private const CATEGORIES = [
+        'Utility'          => ['EXPENSE', 'Bill related', ['Rent Related' => 'For rent room', 'Home Related' => 'For family home', 'Monthly Bills' => 'Monthly bills']],
+        'Transportation'   => ['EXPENSE', 'Vroom vroom', ['Digital Wallet' => 'Setel etc.', 'Fuel' => 'Fuel using cash or card', 'Maintenance' => 'Oil change or repair', 'Public Transport' => 'Ticket etc.']],
+        'Food'             => ['EXPENSE', 'Anything you eat', ['Groceries' => 'Self - food stuff etc.', 'Family' => 'Treat family', 'Dine Out' => 'Eat outside']],
+        'Insurance'        => ['EXPENSE', 'Monthly Insurance', ['Health' => 'Insurance for health', 'Life' => 'Insurance for life']],
+        'Debt'             => ['EXPENSE', 'Expense loan', ['Credit Card' => 'Big purchase', 'Loan' => 'SPayLater', 'Mortgage' => 'House']],
+        'Health & Fitness' => ['EXPENSE', 'Strong body', ['Sport' => 'Equipment', 'Medical Expenses' => 'Treatment', 'Wellness Programs' => 'Healthy community', 'Personal Care' => 'Hygiene']],
+        'Entertainment'    => ['EXPENSE', 'Fun', ['Leisure' => 'Cost during outing', 'Hobbies' => 'Item collector etc.']],
+        'Saving'           => ['EXPENSE', 'Financial security', ['Emergency Funds' => 'Unexpected expenses etc.', 'Retirement Savings' => 'Unexpected expenses etc.', 'Long Term saving goals' => 'Unexpected expenses etc.']],
+        'Salary'           => ['INCOME', 'Salary by company', ['Company' => '', 'Other people transfer' => '']],
+        'Offset'           => ['INCOME', 'offset', ['Offset' => 'offset']],
+    ];
+
+    /**
+     * The personas as the login page shows them (local only).
+     */
+    public static function personas(): array
+    {
+        return collect(self::PERSONAS)
+            ->map(fn (array $persona, string $email) => ['name' => $persona[0], 'email' => $email, 'role' => $persona[1], 'password' => self::PASSWORD])
+            ->values()
+            ->all();
+    }
+
     public function run(): void
     {
+        if (!app()->isLocal() && !app()->runningUnitTests()) {
+            throw new RuntimeException('DemoSeeder only runs when APP_ENV=local.');
+        }
+
         mt_srand(2026);
 
-        $user = User::forceCreate([
-            'id'                => 1,
-            'name'              => 'Hafiz Demo',
-            'email'             => self::EMAIL,
-            'password'          => self::PASSWORD,
-            'email_verified_at' => now(),
-        ]);
+        $isNewDemo = !User::where('email', self::EMAIL)->exists();
+
+        // Personas always end up with the shared password, also when they already existed.
+        foreach (self::PERSONAS as $email => [$name]) {
+            User::firstOrNew(['email' => $email])
+                ->forceFill(['name' => $name, 'password' => self::PASSWORD, 'email_verified_at' => now()])
+                ->save();
+        }
+
+        $this->ensurePasswordClient();
+
+        if (!$isNewDemo) {
+            $this->command?->info('Demo data already exists, personas refreshed.');
+
+            return;
+        }
+
+        $user = User::where('email', self::EMAIL)->firstOrFail();
+
+        $this->seedCategories($user);
+        $this->seedFinance($user);
+        $this->seedKpop($user);
+        $this->seedWorkProjects($user);
+    }
+
+    /**
+     * Only create a password-grant client when the configured one is missing (e.g. after migrate:fresh).
+     */
+    private function ensurePasswordClient(): void
+    {
+        $id = config('auth.passport_password_client_id');
+
+        if ($id && Passport::clientModel()::whereKey($id)->exists()) {
+            return;
+        }
 
         $client = app(ClientRepository::class)->createPasswordGrantClient('Demo Password Grant Client', 'users', confidential: true);
 
-        // Reseeding keeps working with the secret already in .env (the client is always id 1 after a fresh migrate).
+        // After a fresh migrate the new client gets the configured id again, so keep the secret already in .env.
         // Passport hashes the secret on save and keeps the plain value in plainSecret.
-        if (($secret = config('auth.passport_password_client_secret')) && (string) $client->id === (string) config('auth.passport_password_client_id')) {
+        if (($secret = config('auth.passport_password_client_secret')) && (string) $client->id === (string) $id) {
             $client->forceFill(['secret' => $secret])->save();
         }
 
         $this->command?->info("Password grant client: PASSPORT_PASSWORD_CLIENT_ID={$client->id} PASSPORT_PASSWORD_CLIENT_SECRET={$client->plainSecret}");
+    }
 
-        // The real category list (owned by user 1).
-        $this->call([MoneyCategoriesTableSeeder::class, MoneySubcategoriesTableSeeder::class]);
+    private function seedCategories(User $user): void
+    {
+        foreach (self::CATEGORIES as $name => [$type, $description, $subcategories]) {
+            $category = MoneyCategory::create(['name' => $name, 'type' => $type, 'description' => $description, 'user_id' => $user->id]);
 
-        $this->seedFinance($user);
-        $this->seedKpop($user);
-        $this->seedWorkProjects($user);
+            foreach ($subcategories as $subName => $subDescription) {
+                $category->subCategory()->forceCreate(['name' => $subName, 'description' => $subDescription, 'user_id' => $user->id]);
+            }
+        }
     }
 
     private function seedFinance(User $user): void
@@ -63,7 +143,7 @@ class DemoSeeder extends Seeder
         $accounts = collect(['Maybank Savings', 'CIMB Current', 'Tabung Haji', 'Cash Wallet'])
             ->mapWithKeys(fn ($name) => [$name => MoneyAccount::create(['name' => $name, 'user_id' => $user->id])]);
 
-        $categories = MoneyCategory::with('subCategory')->get()->keyBy('name');
+        $categories = MoneyCategory::with('subCategory')->where('user_id', $user->id)->get()->keyBy('name');
         // Six full months plus the current one; the opening balances fall just before the dashboard trend.
         $start = now()->subMonthsNoOverflow(6)->startOfMonth();
 
@@ -181,16 +261,17 @@ class DemoSeeder extends Seeder
 
         $i = 0;
         foreach ($catalog as $eraName => $versions) {
-            $era = new KpopEra();
+            // Eras and versions are a shared catalog, so reuse them when they already exist.
+            $era = KpopEra::where('name', $eraName)->first() ?? new KpopEra();
             $era->name = $eraName;
-            $era->project_id = KpopEra::DEFAULT_PROJECT_ID;
+            $era->project_id ??= KpopEra::DEFAULT_PROJECT_ID;
             $era->save();
 
             foreach ($versions as $versionName) {
-                $version = new KpopEraVersion();
+                $version = $era->versions()->where('name', $versionName)->first() ?? new KpopEraVersion();
                 $version->name = $versionName;
                 $version->kpop_era_id = $era->id;
-                $version->project_id = KpopEra::DEFAULT_PROJECT_ID;
+                $version->project_id ??= KpopEra::DEFAULT_PROJECT_ID;
                 $version->save();
 
                 foreach (array_slice($members, 0, mt_rand(2, 4)) as $member) {
@@ -272,18 +353,18 @@ class DemoSeeder extends Seeder
             ['Tracker App', 'Personal', 'This app: finance, photocards and work notes in one place.'],
         ];
 
+        // The persona users, by their role in the first project.
         $people = [
-            ['Aisyah Rahman', 'aisyah@example.com', 'manager'],
-            ['Daniel Lim', 'daniel@example.com', 'staff'],
-            ['Kumar Selvam', 'kumar@example.com', 'admin'],
+            ['aisyah@example.com', 'manager'],
+            ['daniel@example.com', 'staff'],
+            ['kumar@example.com', 'admin'],
         ];
 
         foreach ($projects as $index => [$name, $company, $description]) {
             $project = Project::create(['name' => $name, 'company' => $company, 'description' => $description, 'user_id' => $user->id]);
 
-            foreach (array_slice($people, 0, 3 - $index) as [$personName, $email, $role]) {
-                $person = User::firstOrCreate(['email' => $email], ['name' => $personName, 'password' => str()->random(32)]);
-                $project->members()->create(['user_id' => $person->id, 'role' => $role]);
+            foreach (array_slice($people, 0, 3 - $index) as [$email, $role]) {
+                $project->members()->create(['user_id' => User::where('email', $email)->value('id'), 'role' => $role]);
             }
 
             foreach (array_slice($this->notes(), 0, 3 - $index) as $offset => [$title, $content, $summary]) {
