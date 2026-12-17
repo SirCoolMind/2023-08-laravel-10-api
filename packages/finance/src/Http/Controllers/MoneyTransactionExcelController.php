@@ -3,25 +3,17 @@
 namespace HafizRuslan\Finance\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Support\Money;
 use HafizRuslan\Finance\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\Exports\MoneyTransactionTemplateExport;
-use HafizRuslan\Finance\Imports\MoneyTransactionBatchImport;
-use HafizRuslan\Finance\Models\MoneyAccount;
-use HafizRuslan\Finance\Models\MoneyCategory;
-use HafizRuslan\Finance\Models\MoneyTransaction;
-use HafizRuslan\Finance\Models\MoneyTransactionExcelBatch;
-use HafizRuslan\Finance\Support\AccountBalance;
+use HafizRuslan\Finance\Services\TransactionImportBatches;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class MoneyTransactionExcelController extends Controller
 {
+    public function __construct(private readonly TransactionImportBatches $batches) {}
+
     public function downloadTemplate()
     {
         return Excel::download(new MoneyTransactionTemplateExport(), 'transaction_import_template.xlsx');
@@ -33,22 +25,11 @@ class MoneyTransactionExcelController extends Controller
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
         ]);
 
-        $batchNo = (string) Str::uuid();
+        $batchNo = $this->attemptOrFail(fn () => $this->batches->import($request->file('file')), __('Error importing file.'));
 
-        try {
-            Excel::import(new MoneyTransactionBatchImport($batchNo, Auth::id()), $request->file('file'));
-        } catch (\Throwable $e) {
-            return $this->serverError($e, __('Error importing file.'));
-        }
-
-        $records = $this->batchQuery($batchNo)->get();
-
-        if ($records->isEmpty()) {
+        if (!$this->batches->validateAll($batchNo)) {
             return response()->json(['message' => __('The file does not contain any transaction rows.')], 422);
         }
-
-        $lookup = $this->buildLookup();
-        $records->each(fn (MoneyTransactionExcelBatch $record) => $this->validateRecord($record, $lookup));
 
         return response()->json([
             'message'  => __('File uploaded and parsed successfully.'),
@@ -58,24 +39,12 @@ class MoneyTransactionExcelController extends Controller
 
     public function listBatches()
     {
-        $batches = MoneyTransactionExcelBatch::ownedBy()
-            ->selectRaw('
-                batch_no,
-                MAX(created_at) as created_at,
-                COUNT(*) as total,
-                SUM(CASE WHEN is_valid THEN 1 ELSE 0 END) as valid,
-                SUM(CASE WHEN is_valid THEN 0 ELSE 1 END) as invalid
-            ')
-            ->groupBy('batch_no')
-            ->orderBy('created_at', 'desc')
-            ->get();
-
-        return response()->json(['data' => $batches]);
+        return response()->json(['data' => $this->batches->summaries()]);
     }
 
     public function preview($batchNo)
     {
-        $records = $this->batchQuery($batchNo)->orderBy('id')->get();
+        $records = $this->batches->records($batchNo);
 
         if ($records->isEmpty()) {
             return $this->notFound(__('Batch not found.'));
@@ -93,53 +62,10 @@ class MoneyTransactionExcelController extends Controller
 
     public function accept($batchNo)
     {
-        $records = $this->batchQuery($batchNo)->where('is_valid', true)->get();
+        $importedCount = $this->attemptOrFail(fn () => $this->batches->accept($batchNo), __('Import failed.'));
 
-        if ($records->isEmpty()) {
+        if ($importedCount === null) {
             return response()->json(['message' => __('No valid records to import.')], 400);
-        }
-
-        try {
-            $importedCount = DB::transaction(function () use ($batchNo, $records) {
-                $lookup = $this->buildLookup();
-                $earliestDateByAccount = [];
-                $importedCount = 0;
-
-                foreach ($records as $record) {
-                    [$account, $category, $subCategory] = $this->resolve($record, $lookup);
-
-                    // Data may have changed since validation, so skip rows that no longer resolve.
-                    if (!$account || !$category) {
-                        continue;
-                    }
-
-                    $transaction = new MoneyTransaction();
-                    $transaction->amount = Money::toCents($record->amount);
-                    $transaction->transaction_date = Carbon::parse($record->transaction_date)->startOfDay();
-                    $transaction->description = $record->description;
-                    $transaction->money_category_id = $category->id;
-                    $transaction->money_subcategory_id = $subCategory?->id;
-                    $transaction->money_account_id = $account->id;
-                    $transaction->type = $record->type;
-                    $transaction->user_id = $record->user_id;
-                    $transaction->save();
-
-                    $date = $transaction->getTransactionDateInYmd();
-                    $earliestDateByAccount[$account->id] = min($earliestDateByAccount[$account->id] ?? $date, $date);
-                    $importedCount++;
-                }
-
-                $this->batchQuery($batchNo)->delete();
-
-                // One recalculation per account, from its earliest imported date.
-                foreach ($earliestDateByAccount as $accountId => $date) {
-                    AccountBalance::recalculate($accountId, $date);
-                }
-
-                return $importedCount;
-            });
-        } catch (\Throwable $e) {
-            return $this->serverError($e, __('Import failed.'));
         }
 
         return response()->json([
@@ -150,9 +76,7 @@ class MoneyTransactionExcelController extends Controller
 
     public function reject($batchNo)
     {
-        $deleted = $this->batchQuery($batchNo)->delete();
-
-        if (!$deleted) {
+        if (!$this->batches->reject($batchNo)) {
             return $this->notFound(__('Batch not found.'));
         }
 
@@ -161,13 +85,9 @@ class MoneyTransactionExcelController extends Controller
 
     public function updateRecord(Request $request, $batchNo, $id)
     {
-        $record = $this->batchQuery($batchNo)->find($id);
+        $record = $this->orNotFound($this->batches->findRecord($batchNo, $id));
 
-        if (!$record) {
-            return $this->notFound();
-        }
-
-        $validator = \Validator::make($request->all(), [
+        $this->validateOrFail($request->all(), [
             'transaction_date'       => ['nullable', 'date', 'after_or_equal:1970-01-02', 'before:2038-01-01'],
             'type'                   => ['required', Rule::in(array_column(FinanceTypeEnum::cases(), 'value'))],
             'description'            => ['nullable', 'string', 'max:255'],
@@ -176,93 +96,9 @@ class MoneyTransactionExcelController extends Controller
             'money_subcategory_name' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
-
-        $cents = Money::toCents($request->input('amount'));
-
-        $record->amount = $cents === null ? null : $cents / 100;
-        $record->transaction_date = $request->filled('transaction_date')
-            ? Carbon::parse($request->input('transaction_date'))->setTimezone(config('app.timezone'))->format('Y-m-d')
-            : null;
-        $record->description = $request->input('description');
-        $record->type = strtoupper($request->input('type'));
-        $record->money_account_name = $request->input('money_account_name');
-        $record->money_category_name = $request->input('money_category_name');
-        $record->money_subcategory_name = $request->input('money_subcategory_name') ?: null;
-
-        $this->validateRecord($record, $this->buildLookup());
-
         return response()->json([
             'message' => __('Record updated and revalidated.'),
-            'data'    => $record,
+            'data'    => $this->batches->reviseRecord($record, $request->all()),
         ]);
-    }
-
-    private function batchQuery(string $batchNo)
-    {
-        return MoneyTransactionExcelBatch::ownedBy()->where('batch_no', $batchNo);
-    }
-
-    private function buildLookup(): array
-    {
-        return [
-            'accounts'   => MoneyAccount::ownedBy()->get()->keyBy(fn ($account) => Str::lower(trim($account->name))),
-            'categories' => MoneyCategory::ownedBy()->with('subCategory')->get()
-                ->groupBy(fn ($category) => Str::lower(trim($category->name))),
-        ];
-    }
-
-    private function resolve(MoneyTransactionExcelBatch $record, array $lookup): array
-    {
-        $account = $lookup['accounts']->get(Str::lower(trim((string) $record->money_account_name)));
-
-        $category = $lookup['categories']
-            ->get(Str::lower(trim((string) $record->money_category_name)), collect())
-            ->first(fn ($category) => $category->type?->value === $record->type);
-
-        $subCategory = null;
-        if ($category && $record->money_subcategory_name) {
-            $subCategory = $category->subCategory
-                ->first(fn ($sub) => Str::lower(trim($sub->name)) === Str::lower(trim($record->money_subcategory_name)));
-        }
-
-        return [$account, $category, $subCategory];
-    }
-
-    private function validateRecord(MoneyTransactionExcelBatch $record, array $lookup): void
-    {
-        [$account, $category, $subCategory] = $this->resolve($record, $lookup);
-        $errors = [];
-
-        if (!$record->transaction_date) {
-            $errors[] = __('Invalid date format.');
-        }
-        if (!$record->amount || (float) $record->amount <= 0) {
-            $errors[] = __('Invalid amount.');
-        }
-        if (!in_array($record->type, array_column(FinanceTypeEnum::cases(), 'value'), true)) {
-            $errors[] = __('Type must be INCOME or EXPENSE.');
-        }
-        if (!$account) {
-            $errors[] = __("Account ':name' not found.", ['name' => $record->money_account_name]);
-        }
-        if (!$category) {
-            $errors[] = __("Category ':name' not found for type :type.", [
-                'name' => $record->money_category_name,
-                'type' => $record->type,
-            ]);
-        }
-        if ($category && $record->money_subcategory_name && !$subCategory) {
-            $errors[] = __("Subcategory ':name' not found under ':category'.", [
-                'name'     => $record->money_subcategory_name,
-                'category' => $category->name,
-            ]);
-        }
-
-        $record->is_valid = empty($errors);
-        $record->error_message = empty($errors) ? null : implode(' ', $errors);
-        $record->save();
     }
 }
