@@ -3,12 +3,13 @@
 namespace HafizRuslan\KpopCollection\app\Http\Resources;
 
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 class KpopEraVersionResource extends JsonResource
 {
     public function toArray($request)
     {
-        if (\Illuminate\Support\Str::contains($request->path(), 'lookup/')) {
+        if (Str::contains($request->path(), 'lookup/')) {
             return $this->lookup($request);
         }
 

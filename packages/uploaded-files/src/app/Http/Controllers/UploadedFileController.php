@@ -2,12 +2,13 @@
 
 namespace SirCoolMind\UploadedFiles\app\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
-class UploadedFileController extends \App\Http\Controllers\Controller
+class UploadedFileController extends Controller
 {
     public function download(Request $request, $id, $filename = null)
     {

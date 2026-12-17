@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\MoneyTransaction;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 
 class StoreMoneyTransaction extends Command
@@ -15,7 +16,7 @@ class StoreMoneyTransaction extends Command
     {
         $month = 10;
         $year = 2024;
-        $spendingPeriod = \Carbon\Carbon::createFromDate($year, $month);
+        $spendingPeriod = Carbon::createFromDate($year, $month);
 
         $startPeriod = $spendingPeriod->copy()->subMonth(1)->setDay(28)->startOfDay();
         $endPeriod = $spendingPeriod->copy()->setDay(28)->endOfDay();
@@ -29,7 +30,7 @@ class StoreMoneyTransaction extends Command
         foreach ($datas as $data) {
             $newRecord = new MoneyTransaction();
             $newRecord->amount = intval($data['amount'] * 100);
-            $newRecord->transaction_date = \Carbon\Carbon::createFromFormat('j M Y', $data['transactionDate'])->format('Y-m-d H:i:s');
+            $newRecord->transaction_date = Carbon::createFromFormat('j M Y', $data['transactionDate'])->format('Y-m-d H:i:s');
             $newRecord->description = $data['description'];
             $newRecord->save();
         }

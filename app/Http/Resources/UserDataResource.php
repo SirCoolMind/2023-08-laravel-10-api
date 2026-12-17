@@ -15,14 +15,14 @@ class UserDataResource extends JsonResource
         }
 
         return [
-            'id'             => $this->id,
-            'profile_image'  => $imageData,
-            'email'          => $this->email,
-            'name'           => $this->name,
-            'fullName'       => $this->name,
-            'avatar'         => $avatar,
-            'role'           => 'basic',
-            'abilityRules'   => [
+            'id'            => $this->id,
+            'profile_image' => $imageData,
+            'email'         => $this->email,
+            'name'          => $this->name,
+            'fullName'      => $this->name,
+            'avatar'        => $avatar,
+            'role'          => 'basic',
+            'abilityRules'  => [
                 [
                     'action'  => 'manage',
                     'subject' => 'all',

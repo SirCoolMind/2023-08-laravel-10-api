@@ -63,5 +63,4 @@ class MoneyTransaction extends Model
     {
         return $this->belongsTo(MoneyTransfer::class, 'money_transfer_id');
     }
-
 }

@@ -35,21 +35,21 @@ enum FinanceCategoryEnum: string
     public function subcategories(): array
     {
         return match ($this) {
-            self::UTILITIES      => [
+            self::UTILITIES => [
                 ['id' => 'monthly_bills', 'name' => 'Monthly Bills'],
                 ['id' => 'aircond', 'name' => 'Aircond'],
                 ['id' => 'rent_electric', 'name' => 'Rent Electric'],
                 ['id' => 'home_electric', 'name' => 'Home Electric'],
             ],
-            self::FAMILY         => [
+            self::FAMILY => [
                 ['id' => 'grocery', 'name' => 'Grocery'],
                 ['id' => 'pocket_money', 'name' => 'Pocket Money'],
             ],
-            self::FOOD           => [
+            self::FOOD => [
                 ['id' => 'dining_out', 'name' => 'Dining Out'],
                 ['id' => 'home_cooking', 'name' => 'Home Cooking'],
             ],
-            self::ENTERTAINMENT  => [
+            self::ENTERTAINMENT => [
                 ['id' => 'movies', 'name' => 'Movies'],
                 ['id' => 'games', 'name' => 'Games'],
             ],

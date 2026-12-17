@@ -3,20 +3,21 @@
 namespace HafizRuslan\Finance\app\Http\Resources;
 
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 class MoneyCategoryResource extends JsonResource
 {
     public function toArray($request)
     {
-        if (\Illuminate\Support\Str::contains($request->path(), 'lookup/')) {
+        if (Str::contains($request->path(), 'lookup/')) {
             return $this->lookup($request);
         }
 
         return [
-            'id'             => $this->id,
-            'name'           => $this->name,
-            'description'    => $this->description,
-            'type'           => [
+            'id'          => $this->id,
+            'name'        => $this->name,
+            'description' => $this->description,
+            'type'        => [
                 'id'   => $this->type?->value,
                 'name' => $this->type?->label(),
             ],

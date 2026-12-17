@@ -20,7 +20,7 @@ class KpopEraTest extends TestCase
         $era->save();
 
         $this->assertDatabaseHas('kpop_eras', [
-            'name' => 'Born Pink',
+            'name'       => 'Born Pink',
             'project_id' => 1,
         ]);
     }
@@ -66,7 +66,7 @@ class KpopEraTest extends TestCase
         $item->save();
 
         $this->assertDatabaseHas('kpop_items', [
-            'artist_name' => 'Blackpink',
+            'artist_name'  => 'Blackpink',
             'bought_price' => 2500,
         ]);
 

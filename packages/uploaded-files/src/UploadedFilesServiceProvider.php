@@ -12,7 +12,5 @@ class UploadedFilesServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
     }
 
-    public function register()
-    {
-    }
+    public function register() {}
 }

@@ -59,5 +59,4 @@ class MoneyTransfer extends Model
     {
         return $this->hasOne(MoneyTransaction::class)->where('type', 'INCOME');
     }
-
 }

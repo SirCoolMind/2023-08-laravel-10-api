@@ -10,8 +10,8 @@ enum FinanceTypeEnum: string
     public function label(): string
     {
         return match ($this) {
-            self::INCOME    => 'Income',
-            self::EXPENSE   => 'Expense',
+            self::INCOME  => 'Income',
+            self::EXPENSE => 'Expense',
         };
     }
 }

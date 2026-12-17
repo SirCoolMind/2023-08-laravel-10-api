@@ -10,7 +10,6 @@ use Illuminate\Support\ServiceProvider;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\TransportInterface;
-use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
 
 class BrevoMailServiceProvider extends ServiceProvider

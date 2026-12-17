@@ -19,7 +19,7 @@ class MoneyAccountTest extends TestCase
         $account->save();
 
         $this->assertDatabaseHas('money_accounts', [
-            'name' => 'Test Bank',
+            'name'        => 'Test Bank',
             'description' => 'A test bank account',
         ]);
     }
