@@ -1,12 +1,13 @@
 # Trackify API (Laravel 13)
 
-The API behind **Trackify**, a personal tracker with three modules:
+The API behind **Trackify**, a personal tracker with four modules:
 
 | Module | What it does | Code |
 | --- | --- | --- |
 | **Finance** | Accounts, income/expense transactions with receipts, transfers between accounts, daily balances, Excel import, dashboard summary | `packages/finance` |
 | **K-pop collection** | Photocards by era and version, with photos, prices and shops | `packages/kpop-collection` |
 | **Work projects** | Projects, members, meeting notes (PDF/TXT/MD/CSV) with AI summaries from Google AI Studio (Gemini) | `packages/work-project` |
+| **Feedbacks** | Feedback forms for your other websites: a chat-bubble widget, inline form, hosted page, iframe, plain HTML form and REST API, with visitor details for each message | `packages/feedbacks` |
 
 Shared file uploads live in `packages/uploaded-files`. The Vue 3 (Vuexy) frontend is a separate repository (`vue3-front-end`).
 
@@ -114,6 +115,7 @@ The feature tests run on in-memory SQLite and cover:
 - tasks and account settings
 - the balance and summary queues (on a database queue with a real worker)
 - the Passport 13 table upgrade
+- feedback websites, the public endpoint, CORS per website, honeypot, rate limit and redirects
 
 CI runs them on every push (`.github/workflows/tests.yml`).
 
@@ -128,10 +130,21 @@ All routes need `Authorization: Bearer <token>`, except `POST /api/login`.
 | Finance dashboard | `GET api/finance/v2/transaction` (date range feed), `GET api/finance/v2/dashboard/summary?month=YYYY-MM`, `GET api/finance/v2/dashboard/account-balance` |
 | K-pop | `api/kpop/v1/admin/kpop-item`, `kpop-era`, `kpop-era-version`, `GET api/kpop/v1/admin/kpop-summary` |
 | Work projects | `api/work-project/v1/admin/projects`, `projects/{id}/members`, `projects/{id}/notes`, `notes/{note}/summarize`, `notes/{note}/download`, `notes/search` |
+| Feedbacks (owner) | `api/feedbacks/v1/admin/websites`, `websites/{id}/regenerate-key`, `websites/{id}/feedbacks`, `feedbacks/{id}/read`, `feedbacks/{id}/unread` |
+| Feedbacks (public, no auth) | `GET api/feedbacks/v1/public/{key}/config`, `POST api/feedbacks/v1/public/{key}`, `GET /feedback/{key}` (hosted form), `GET /js/trackify-feedback.js` (widget) |
 
 Amounts are sent and returned as decimal strings (`"12.50"`) and stored as integer cents. Validation errors use Laravel's usual `422 { message, errors }` shape.
 
 A Postman collection is included: `laravel-10-api.postman_collection.json`.
+
+## Feedbacks module
+
+Each website you add gets a public key (`fbk_…`). Forms on that website send feedback to `POST /api/feedbacks/v1/public/{key}`. The SPA's **Install** tab has copy-ready snippets for every method. The design decisions are in `docs/feedbacks-module-plan.md`.
+
+- **CORS** for the public routes is handled by `PublicFeedbackCors`, not `config/cors.php`. It allows any origin, or only the website's allowed origins when you set them.
+- **`user_identifier`** combines what the server sees (IP, user agent parsed into browser, OS and device, language, origin, referer, Cloudflare country) with what the widget sends (page, timezone, screen, viewport, languages, a per-browser visitor id). Client values never overwrite server values.
+- **Spam** is limited by a honeypot field (`_hp`), 10 submissions a minute per IP and website, an optional origin allow-list, an on/off switch, and key regeneration.
+- **Try it as an external site:** run `python3 -m http.server 8090` in `public/`, then open `http://localhost:8090/feedback-demo.html?key=<key>&api=<APP_URL>`.
 
 ## Notes
 
