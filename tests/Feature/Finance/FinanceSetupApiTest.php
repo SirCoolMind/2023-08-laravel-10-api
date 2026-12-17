@@ -3,7 +3,7 @@
 namespace Tests\Feature\Finance;
 
 use App\Models\User;
-use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
+use HafizRuslan\Finance\Enums\FinanceTypeEnum;
 
 class FinanceSetupApiTest extends FinanceTestCase
 {

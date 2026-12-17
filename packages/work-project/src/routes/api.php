@@ -1,8 +1,8 @@
 <?php
 
-use HafizRuslan\WorkProject\app\Http\Controllers\MeetingNoteController;
-use HafizRuslan\WorkProject\app\Http\Controllers\ProjectController;
-use HafizRuslan\WorkProject\app\Http\Controllers\ProjectMemberController;
+use HafizRuslan\WorkProject\Http\Controllers\MeetingNoteController;
+use HafizRuslan\WorkProject\Http\Controllers\ProjectController;
+use HafizRuslan\WorkProject\Http\Controllers\ProjectMemberController;
 use Illuminate\Support\Facades\Route;
 
 Route::group([

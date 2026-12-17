@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\UploadedFiles;
 
-use HafizRuslan\KpopCollection\app\Models\KpopEra;
+use App\Models\User;
+use HafizRuslan\Finance\Models\MoneyAccount;
+use HafizRuslan\Finance\Models\MoneyTransaction;
+use HafizRuslan\KpopCollection\Models\KpopEra;
+use HafizRuslan\UploadedFiles\Models\UploadedFile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile as HttpUploadedFile;
 use Illuminate\Support\Facades\Storage;
-use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 use Tests\TestCase;
 
 class UploadedFileTest extends TestCase
@@ -95,5 +98,27 @@ class UploadedFileTest extends TestCase
 
         $stored = Storage::disk('public')->get(UploadedFile::firstOrFail()->path);
         $this->assertSame([64, 32, IMAGETYPE_PNG], array_slice(getimagesizefromstring($stored), 0, 3));
+    }
+
+    public function test_rows_stored_with_legacy_class_names_still_resolve()
+    {
+        $user = User::factory()->create();
+        $account = MoneyAccount::create(['name' => 'Maybank', 'user_id' => $user->id]);
+        $transaction = new MoneyTransaction();
+        $transaction->forceFill(['user_id' => $user->id, 'money_account_id' => $account->id, 'amount' => 1, 'transaction_date' => now()])->save();
+
+        $file = new UploadedFile();
+        $file->model_type = 'HafizRuslan\\Finance\\app\\Models\\MoneyTransaction';
+        $file->model_id = $transaction->id;
+        $file->filename = 'a.jpg';
+        $file->safe_filename = 'a.jpg';
+        $file->original_filename = 'a.jpg';
+        $file->type = 'transaction_images';
+        $file->path = 'uploads/a.jpg';
+        $file->size = '1';
+        $file->extension = 'jpg';
+        $file->save();
+
+        $this->assertCount(1, $transaction->transactionImages);
     }
 }

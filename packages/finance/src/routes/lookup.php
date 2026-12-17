@@ -1,6 +1,6 @@
 <?php
 
-use HafizRuslan\Finance\app\Http\Controllers\LookupController;
+use HafizRuslan\Finance\Http\Controllers\LookupController;
 use Illuminate\Support\Facades\Route;
 
 Route::group(['prefix' => 'lookup'], function () {

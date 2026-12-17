@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Finance;
 
-use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
-use HafizRuslan\Finance\app\Jobs\ProcessAccountBalance;
-use HafizRuslan\Finance\app\Models\MoneyAccount;
-use HafizRuslan\Finance\app\Models\MoneyBalance;
-use HafizRuslan\Finance\app\Models\MoneyTransaction;
-use HafizRuslan\Finance\app\Support\AccountBalance;
+use HafizRuslan\Finance\Enums\FinanceTypeEnum;
+use HafizRuslan\Finance\Jobs\ProcessAccountBalance;
+use HafizRuslan\Finance\Models\MoneyAccount;
+use HafizRuslan\Finance\Models\MoneyBalance;
+use HafizRuslan\Finance\Models\MoneyTransaction;
+use HafizRuslan\Finance\Support\AccountBalance;
 use Illuminate\Queue\Events\JobDebounced;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Middleware\WithoutOverlapping;

@@ -36,7 +36,7 @@
             "HafizRuslan\\KpopCollection\\": "packages/kpop-collection/src/",
             "HafizRuslan\\Finance\\": "packages/finance/src/",
             "HafizRuslan\\WorkProject\\": "packages/work-project/src/",
-            "SirCoolMind\\UploadedFiles\\": "packages/uploaded-files/src/"
+            "HafizRuslan\\UploadedFiles\\": "packages/uploaded-files/src/"
         }
     },
     "autoload-dev": {

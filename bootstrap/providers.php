@@ -4,8 +4,8 @@ use App\Providers\AppServiceProvider;
 use App\Providers\BrevoMailServiceProvider;
 use HafizRuslan\Finance\FinanceServiceProvider;
 use HafizRuslan\KpopCollection\KpopCollectionServiceProvider;
+use HafizRuslan\UploadedFiles\UploadedFilesServiceProvider;
 use HafizRuslan\WorkProject\WorkProjectServiceProvider;
-use SirCoolMind\UploadedFiles\UploadedFilesServiceProvider;
 
 return [
     AppServiceProvider::class,

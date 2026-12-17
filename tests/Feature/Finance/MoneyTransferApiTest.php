@@ -3,7 +3,7 @@
 namespace Tests\Feature\Finance;
 
 use App\Models\User;
-use HafizRuslan\Finance\app\Models\MoneyTransaction;
+use HafizRuslan\Finance\Models\MoneyTransaction;
 
 class MoneyTransferApiTest extends FinanceTestCase
 {

@@ -3,8 +3,8 @@
 namespace Tests\Feature\WorkProject;
 
 use App\Models\User;
-use HafizRuslan\WorkProject\app\Models\MeetingNote;
-use HafizRuslan\WorkProject\app\Models\Project;
+use HafizRuslan\WorkProject\Models\MeetingNote;
+use HafizRuslan\WorkProject\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;

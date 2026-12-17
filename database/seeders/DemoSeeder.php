@@ -3,24 +3,24 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
-use HafizRuslan\Finance\app\Models\MoneyAccount;
-use HafizRuslan\Finance\app\Models\MoneyCategory;
-use HafizRuslan\Finance\app\Models\MoneyTransaction;
-use HafizRuslan\Finance\app\Models\MoneyTransfer;
-use HafizRuslan\Finance\app\Support\AccountBalance;
-use HafizRuslan\KpopCollection\app\Models\KpopEra;
-use HafizRuslan\KpopCollection\app\Models\KpopEraVersion;
-use HafizRuslan\KpopCollection\app\Models\KpopItem;
-use HafizRuslan\WorkProject\app\Models\MeetingNote;
-use HafizRuslan\WorkProject\app\Models\Project;
+use HafizRuslan\Finance\Enums\FinanceTypeEnum;
+use HafizRuslan\Finance\Models\MoneyAccount;
+use HafizRuslan\Finance\Models\MoneyCategory;
+use HafizRuslan\Finance\Models\MoneyTransaction;
+use HafizRuslan\Finance\Models\MoneyTransfer;
+use HafizRuslan\Finance\Support\AccountBalance;
+use HafizRuslan\KpopCollection\Models\KpopEra;
+use HafizRuslan\KpopCollection\Models\KpopEraVersion;
+use HafizRuslan\KpopCollection\Models\KpopItem;
+use HafizRuslan\UploadedFiles\Models\UploadedFile;
+use HafizRuslan\WorkProject\Models\MeetingNote;
+use HafizRuslan\WorkProject\Models\Project;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile as HttpUploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
-use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
 class DemoSeeder extends Seeder
 {

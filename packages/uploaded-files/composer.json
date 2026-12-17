@@ -5,7 +5,7 @@
     "license": "IMT",
     "autoload": {
         "psr-4": {
-            "SirCoolMind\\UploadedFiles\\": "src/"
+            "HafizRuslan\\UploadedFiles\\": "src/"
         }
     },
     "authors": [

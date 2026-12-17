@@ -3,8 +3,8 @@
 namespace Tests\Feature\Finance;
 
 use App\Models\User;
-use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
-use HafizRuslan\Finance\app\Models\MoneyTransaction;
+use HafizRuslan\Finance\Enums\FinanceTypeEnum;
+use HafizRuslan\Finance\Models\MoneyTransaction;
 use Illuminate\Support\Carbon;
 
 class FinanceDashboardApiTest extends FinanceTestCase

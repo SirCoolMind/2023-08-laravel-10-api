@@ -1,6 +1,6 @@
 <?php
 
-namespace SirCoolMind\UploadedFiles;
+namespace HafizRuslan\UploadedFiles;
 
 use Illuminate\Support\ServiceProvider;
 

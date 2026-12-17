@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\KpopCollection;
 
-use HafizRuslan\KpopCollection\app\Models\KpopEra;
-use HafizRuslan\KpopCollection\app\Models\KpopEraVersion;
-use HafizRuslan\KpopCollection\app\Models\KpopItem;
+use HafizRuslan\KpopCollection\Models\KpopEra;
+use HafizRuslan\KpopCollection\Models\KpopEraVersion;
+use HafizRuslan\KpopCollection\Models\KpopItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

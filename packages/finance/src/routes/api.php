@@ -1,11 +1,11 @@
 <?php
 
-use HafizRuslan\Finance\app\Http\Controllers\FinanceDashboardController;
-use HafizRuslan\Finance\app\Http\Controllers\MoneyAccountController;
-use HafizRuslan\Finance\app\Http\Controllers\MoneyCategoryController;
-use HafizRuslan\Finance\app\Http\Controllers\MoneyTransactionController;
-use HafizRuslan\Finance\app\Http\Controllers\MoneyTransactionExcelController;
-use HafizRuslan\Finance\app\Http\Controllers\MoneyTransferController;
+use HafizRuslan\Finance\Http\Controllers\FinanceDashboardController;
+use HafizRuslan\Finance\Http\Controllers\MoneyAccountController;
+use HafizRuslan\Finance\Http\Controllers\MoneyCategoryController;
+use HafizRuslan\Finance\Http\Controllers\MoneyTransactionController;
+use HafizRuslan\Finance\Http\Controllers\MoneyTransactionExcelController;
+use HafizRuslan\Finance\Http\Controllers\MoneyTransferController;
 use Illuminate\Support\Facades\Route;
 
 Route::group(['prefix' => 'api/finance/v1'], function () {

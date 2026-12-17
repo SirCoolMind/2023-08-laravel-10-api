@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateUserSettingRequest;
 use App\Http\Resources\UserSettingAccountResource;
 use App\Models\User;
+use HafizRuslan\UploadedFiles\Models\UploadedFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
 class UserSettingAccountController extends Controller
 {

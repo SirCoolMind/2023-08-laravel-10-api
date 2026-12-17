@@ -3,8 +3,8 @@
 namespace Tests\Feature\KpopCollection;
 
 use App\Models\User;
-use HafizRuslan\KpopCollection\app\Models\KpopEra;
-use HafizRuslan\KpopCollection\app\Models\KpopItem;
+use HafizRuslan\KpopCollection\Models\KpopEra;
+use HafizRuslan\KpopCollection\Models\KpopItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\Passport;
 use Tests\TestCase;

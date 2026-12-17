@@ -1,8 +1,8 @@
 <?php
 
-use HafizRuslan\KpopCollection\app\Http\Controllers\KpopEraController;
-use HafizRuslan\KpopCollection\app\Http\Controllers\KpopEraVersionController;
-use HafizRuslan\KpopCollection\app\Http\Controllers\KpopItemController;
+use HafizRuslan\KpopCollection\Http\Controllers\KpopEraController;
+use HafizRuslan\KpopCollection\Http\Controllers\KpopEraVersionController;
+use HafizRuslan\KpopCollection\Http\Controllers\KpopItemController;
 use Illuminate\Support\Facades\Route;
 
 Route::group(['prefix' => 'api/kpop/v1'], function () {

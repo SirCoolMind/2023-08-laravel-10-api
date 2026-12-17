@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Finance;
 
-use HafizRuslan\Finance\app\Models\MoneyAccount;
+use HafizRuslan\Finance\Models\MoneyAccount;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

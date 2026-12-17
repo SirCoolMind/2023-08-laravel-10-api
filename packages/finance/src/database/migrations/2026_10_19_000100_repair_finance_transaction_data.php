@@ -1,6 +1,6 @@
 <?php
 
-use HafizRuslan\Finance\app\Support\AccountBalance;
+use HafizRuslan\Finance\Support\AccountBalance;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 

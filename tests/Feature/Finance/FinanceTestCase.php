@@ -3,10 +3,10 @@
 namespace Tests\Feature\Finance;
 
 use App\Models\User;
-use HafizRuslan\Finance\app\Enums\FinanceTypeEnum;
-use HafizRuslan\Finance\app\Models\MoneyAccount;
-use HafizRuslan\Finance\app\Models\MoneyCategory;
-use HafizRuslan\Finance\app\Models\MoneySubCategory;
+use HafizRuslan\Finance\Enums\FinanceTypeEnum;
+use HafizRuslan\Finance\Models\MoneyAccount;
+use HafizRuslan\Finance\Models\MoneyCategory;
+use HafizRuslan\Finance\Models\MoneySubCategory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
