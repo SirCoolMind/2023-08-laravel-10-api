@@ -33,9 +33,6 @@ class Project extends Model
         return $this->hasMany(MeetingNote::class, 'project_id');
     }
 
-    /**
-     * Projects the user owns or is a member of.
-     */
     public function scopeAccessibleBy(Builder $query, User|int|null $user = null): Builder
     {
         $userId = $user instanceof User ? $user->getKey() : ($user ?? Auth::id());
@@ -51,9 +48,6 @@ class Project extends Model
         return $user && static::accessibleBy($user)->whereKey($this->getKey())->exists();
     }
 
-    /**
-     * Only the owner, or a member with the admin role, may change the project and its members.
-     */
     public function isManageableBy(?User $user): bool
     {
         if (!$user) {

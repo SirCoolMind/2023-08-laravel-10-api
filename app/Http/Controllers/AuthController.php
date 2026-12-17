@@ -17,10 +17,6 @@ class AuthController extends Controller
 {
     use HttpResponses;
 
-    /**
-     * Log in with the Passport password grant.
-     * The grant is issued in-process so the SPA does not need the client secret or a second request.
-     */
     public function login(
         LoginUserRequest $request,
         ServerRequestInterface $serverRequest,
@@ -61,9 +57,6 @@ class AuthController extends Controller
         return $this->authenticated($user, $tokenData['access_token'], $tokenData['refresh_token'] ?? null);
     }
 
-    /**
-     * Not routed (registration is closed); kept for when sign-up is opened again.
-     */
     public function register(RegisterUserRequest $request)
     {
         $user = User::create($request->validated());

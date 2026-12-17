@@ -5,10 +5,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * AI summaries are generated on the queue now; the status tells the SPA whether to wait for one.
- * null = no summary requested (AI off), pending, done, failed.
- */
 return new class() extends Migration
 {
     public function up(): void

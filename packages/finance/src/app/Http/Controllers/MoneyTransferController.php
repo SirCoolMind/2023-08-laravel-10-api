@@ -139,9 +139,6 @@ class MoneyTransferController extends Controller
         return $record;
     }
 
-    /**
-     * A transfer is mirrored as an EXPENSE on the source account and an INCOME on the target account.
-     */
     private function setTransactionItems(MoneyTransfer $record): void
     {
         $legs = [

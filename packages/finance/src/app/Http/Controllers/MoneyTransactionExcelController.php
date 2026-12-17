@@ -21,9 +21,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
-/**
- * Excel import flow: upload -> staging rows (batch) -> review/fix -> accept or reject.
- */
 class MoneyTransactionExcelController extends Controller
 {
     public function downloadTemplate()
@@ -209,12 +206,6 @@ class MoneyTransactionExcelController extends Controller
         return MoneyTransactionExcelBatch::ownedBy()->where('batch_no', $batchNo);
     }
 
-    /**
-     * The current user's accounts and categories keyed by lower-cased name,
-     * so the Excel names match case-insensitively.
-     *
-     * @return array{accounts: Collection, categories: Collection}
-     */
     private function buildLookup(): array
     {
         return [
@@ -224,9 +215,6 @@ class MoneyTransactionExcelController extends Controller
         ];
     }
 
-    /**
-     * Find the account, category (matching the row type) and sub category for a staging row.
-     */
     private function resolve(MoneyTransactionExcelBatch $record, array $lookup): array
     {
         $account = $lookup['accounts']->get(Str::lower(trim((string) $record->money_account_name)));

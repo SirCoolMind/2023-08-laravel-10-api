@@ -17,9 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 
-/**
- * Balance rebuilds on a real (database) queue: debouncing, the earliest pending date and the per-account lock.
- */
 class AccountBalanceQueueTest extends FinanceTestCase
 {
     protected function setUp(): void

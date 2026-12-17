@@ -7,11 +7,6 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 class MoneyTransactionV2Resource extends JsonResource
 {
-    /**
-     * Simplified version to reduce data sent.
-     *
-     * @return array<string, mixed>
-     */
     public function toArray(Request $request): array
     {
         return [

@@ -10,12 +10,6 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 
-/**
- * Parse the template rows into staging records (money_transaction_excel_batches).
- * Validation against the user's accounts/categories happens afterwards in the controller.
- *
- * Template headings are slugged by Laravel Excel, e.g. "Date (YYYY-MM-DD)" => date_yyyy_mm_dd.
- */
 class MoneyTransactionBatchImport implements ToCollection, WithHeadingRow
 {
     public function __construct(

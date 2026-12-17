@@ -29,7 +29,6 @@ class BrevoMailServiceProvider extends ServiceProvider
 
                 public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
                 {
-                    /** @var Email $symfonyMessage */
                     $symfonyMessage = $message;
 
                     $from = $symfonyMessage->getFrom()[0];

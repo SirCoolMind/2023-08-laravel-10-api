@@ -16,9 +16,6 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
-/**
- * AI summaries run on the queue: uploads return at once and the note's summary_status tracks the job.
- */
 class MeetingNoteSummaryQueueTest extends TestCase
 {
     use RefreshDatabase;

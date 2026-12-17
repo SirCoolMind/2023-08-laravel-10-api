@@ -12,9 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-/**
- * Eras and their versions are a shared catalog that photocards (KpopItem) point to.
- */
 class KpopEraController extends Controller
 {
     public function index()
@@ -115,10 +112,6 @@ class KpopEraController extends Controller
         ]);
     }
 
-    /**
-     * Create, update and delete versions so they match the incoming list.
-     * Versions still used by a photocard are kept.
-     */
     private function syncVersions(array $incoming, KpopEra $record): void
     {
         $existing = $record->versions()->get()->keyBy('id');

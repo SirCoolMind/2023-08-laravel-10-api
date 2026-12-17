@@ -41,9 +41,6 @@ class MeetingNote extends Model
         'has_file',
     ];
 
-    /**
-     * Whether the original upload can be downloaded (only known when file_path was selected).
-     */
     public function getHasFileAttribute(): bool
     {
         return !empty($this->attributes['file_path']);

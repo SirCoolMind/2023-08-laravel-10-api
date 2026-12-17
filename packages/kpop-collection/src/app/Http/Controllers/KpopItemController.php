@@ -46,9 +46,6 @@ class KpopItemController extends Controller
         return KpopItemResource::collection($query->paginate($this->perPage()));
     }
 
-    /**
-     * Collection stats for the gallery header and the home dashboard.
-     */
     public function summary()
     {
         $items = KpopItem::ownedBy();

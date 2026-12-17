@@ -46,9 +46,6 @@ abstract class FinanceTestCase extends TestCase
         return $subCategory;
     }
 
-    /**
-     * Payload in the same shape the SPA sends.
-     */
     protected function transactionPayload(MoneyAccount $account, MoneyCategory $category, array $overrides = []): array
     {
         return array_replace_recursive([

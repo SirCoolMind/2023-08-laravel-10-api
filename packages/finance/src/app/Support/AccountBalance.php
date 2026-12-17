@@ -12,22 +12,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Daily closing balances (money_balances) of an account.
- *
- * Anything that changes transactions calls recalculate(). It records the earliest affected date per account
- * and queues a debounced ProcessAccountBalance job, so a burst of changes (an Excel import, both legs of a
- * transfer, a few quick edits) ends in one rebuild that starts from the earliest date any of them touched.
- */
 class AccountBalance
 {
     private const PENDING_TTL_SECONDS = 86400;
 
-    /**
-     * Queue a rebuild of the given account(s) from the given date.
-     *
-     * @param  int|array<int|null>|null  $accountIds
-     */
     public static function recalculate(int|array|null $accountIds, CarbonInterface|string|null $from): void
     {
         $from = self::toDate($from);
@@ -39,17 +27,11 @@ class AccountBalance
         }
     }
 
-    /**
-     * The earliest start date still waiting for a rebuild of this account, if any.
-     */
     public static function pendingFrom(int $accountId): ?string
     {
         return Cache::get(self::pendingKey($accountId));
     }
 
-    /**
-     * Forget the pending date once a rebuild covered it, unless a newer, earlier change arrived meanwhile.
-     */
     public static function clearPending(int $accountId, ?string $covered): void
     {
         if ($covered === null) {
@@ -63,17 +45,11 @@ class AccountBalance
         });
     }
 
-    /**
-     * Rebuild every account right away (used by data repairs and the demo seeder).
-     */
     public static function rebuildAll(CarbonInterface|string $from): void
     {
         MoneyAccount::query()->each(fn (MoneyAccount $account) => self::rebuild($account, $from));
     }
 
-    /**
-     * Write one closing balance per day from the given date until today.
-     */
     public static function rebuild(MoneyAccount $account, CarbonInterface|string $from): void
     {
         $startDate = Carbon::parse(self::toDate($from))->startOfDay();

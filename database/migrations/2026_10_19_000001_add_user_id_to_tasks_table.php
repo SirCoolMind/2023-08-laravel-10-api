@@ -7,9 +7,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class() extends Migration
 {
-    /**
-     * Tasks become per-user. Existing tasks are given to the first user.
-     */
     public function up(): void
     {
         Schema::table('tasks', function (Blueprint $table) {

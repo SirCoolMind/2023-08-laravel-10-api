@@ -4,10 +4,6 @@ namespace HafizRuslan\WorkProject\app\Services;
 
 use Illuminate\Support\Facades\Http;
 
-/**
- * Summarise meeting notes with Google Gemini (AI Studio).
- * Called from the SummarizeMeetingNote job, so a slow or failing AI call never holds up an upload.
- */
 class MeetingNoteSummarizer
 {
     private const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent';
@@ -34,9 +30,6 @@ class MeetingNoteSummarizer
         return (int) config('services.gemini.timeout', 60);
     }
 
-    /**
-     * @throws SummaryFailed
-     */
     public function summarize(string $text): string
     {
         if (!$this->isEnabled()) {

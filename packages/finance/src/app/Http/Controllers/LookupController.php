@@ -133,9 +133,6 @@ class LookupController extends Controller
         return 'finance_keys_'.Auth::id();
     }
 
-    /**
-     * Cache a per-user lookup and register the key so it is cleared when categories change.
-     */
     private function rememberForUser(string $key, \Closure $callback): array
     {
         CacheTracker::track($this->trackerKey(), $key);

@@ -52,12 +52,6 @@ class FinanceDashboardController extends Controller
             ]);
     }
 
-    /**
-     * One-call overview for the home dashboard: the month's totals, spending by category,
-     * daily movement, a six month trend, current account balances and the latest entries.
-     *
-     * Transfers between the user's own accounts are left out of income and expense.
-     */
     public function summary()
     {
         $month = request()->input('month');
@@ -154,14 +148,6 @@ class FinanceDashboardController extends Controller
         ]);
     }
 
-    /**
-     * Return today's balance for each account, with a status.
-     *
-     * Status:
-     * 1 - okay
-     * 2 - no accounts created
-     * 3 - balance not yet generated
-     */
     public function accountBalanceListing()
     {
         $accountIds = MoneyAccount::ownedBy()->pluck('id');

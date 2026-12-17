@@ -15,11 +15,6 @@ class MoneyTransfer extends Model
 
     const FileTypeTransactionImages = 'transaction_images';
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array
-     */
     protected $casts = [
         'transaction_date' => 'datetime',
     ];
@@ -65,13 +60,4 @@ class MoneyTransfer extends Model
         return $this->hasOne(MoneyTransaction::class)->where('type', 'INCOME');
     }
 
-    /**
-     * LIST OF CATEGORY ENUM THINGY.
-     *
-     * UTILITIES
-     * FOOD
-     * ENTERTAINMENT
-     * TRANSPORTATION
-     * FAMILY
-     */
 }

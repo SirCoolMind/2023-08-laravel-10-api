@@ -22,13 +22,6 @@ use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use SirCoolMind\UploadedFiles\app\Models\UploadedFile;
 
-/**
- * Local demo data for trying the SPA end to end.
- *
- *   php artisan migrate:fresh --seeder=DemoSeeder
- *
- * Login: demo@example.com / password
- */
 class DemoSeeder extends Seeder
 {
     public const EMAIL = 'demo@example.com';
@@ -129,9 +122,6 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /**
-     * Recurring entries for the current month are only created once their day has come.
-     */
     private function pastTransaction(User $user, MoneyAccount $account, MoneyCategory $category, int $cents, Carbon $date, string $description): ?MoneyTransaction
     {
         return $date->isFuture() ? null : $this->transaction($user, $account, $category, $cents, $date, $description);
@@ -223,9 +213,6 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /**
-     * A generated placeholder "photocard" (gradient + initial) so the gallery has images.
-     */
     private function photocard(string $artist, string $version, array $palette): HttpUploadedFile
     {
         [$from, $to] = $palette;
@@ -257,9 +244,6 @@ class DemoSeeder extends Seeder
         return new HttpUploadedFile($path, str($artist.' '.$version)->slug().'.jpg', 'image/jpeg', null, true);
     }
 
-    /**
-     * GD's built-in font is tiny; draw it on a small canvas and scale it up (no TTF file needed).
-     */
     private function scaledText(\GdImage $image, string $text, int $scale, int $x, int $y, array $rgb, bool $centered = false): void
     {
         $font = 5;

@@ -6,13 +6,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Passport 13:
- * - moves oauth_clients to the new schema (owner morph, redirect_uris, grant_types). With integer client ids this
- *   is required, otherwise a user whose id equals a client id gets 401 on token requests.
- * - hashes client secrets that are still stored in plain text (Passport now always compares hashes).
- * - drops oauth_personal_access_clients, which Passport no longer reads.
- */
 return new class() extends Migration
 {
     public function up(): void

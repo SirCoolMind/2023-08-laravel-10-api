@@ -129,9 +129,6 @@ class MoneyCategoryController extends Controller
         ]);
     }
 
-    /**
-     * Create, update and delete sub categories so they match the incoming list.
-     */
     private function syncSubCategories(array $incoming, MoneyCategory $record): void
     {
         $existing = $record->subCategory()->get()->keyBy('id');

@@ -7,9 +7,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class() extends Migration
 {
-    /**
-     * Projects get an owner so each user only sees their own projects (and those they are a member of).
-     */
     public function up(): void
     {
         Schema::table('wproject_projects', function (Blueprint $table) {

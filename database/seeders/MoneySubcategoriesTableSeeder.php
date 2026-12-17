@@ -6,11 +6,6 @@ use Illuminate\Database\Seeder;
 
 class MoneySubcategoriesTableSeeder extends Seeder
 {
-    /**
-     * Auto generated seed file.
-     *
-     * @return void
-     */
     public function run()
     {
         \DB::table('money_subcategories')->delete();

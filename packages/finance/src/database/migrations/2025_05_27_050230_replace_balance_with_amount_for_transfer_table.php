@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class() extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         // Separate calls (and a default) so the migration also runs on SQLite, which the test suite uses.
@@ -22,9 +19,6 @@ return new class() extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('money_transfers', function (Blueprint $table) {

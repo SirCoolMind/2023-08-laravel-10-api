@@ -13,9 +13,6 @@ class UpdateUserSettingRequest extends FormRequest
         return true;
     }
 
-    /**
-     * @return array<string, ValidationRule|array|string>
-     */
     public function rules(): array
     {
         $files = is_array($this->file('profile_image_upload'))

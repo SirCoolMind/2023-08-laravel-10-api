@@ -18,11 +18,6 @@ class MoneyTransaction extends Model
 
     const FileTypeTransactionImages = 'transaction_images';
 
-    /**
-     * The attributes that should be cast.
-     *
-     * @var array
-     */
     protected $casts = [
         'transaction_date' => 'datetime',
         'type'             => FinanceTypeEnum::class,
@@ -69,13 +64,4 @@ class MoneyTransaction extends Model
         return $this->belongsTo(MoneyTransfer::class, 'money_transfer_id');
     }
 
-    /**
-     * LIST OF CATEGORY ENUM THINGY.
-     *
-     * UTILITIES
-     * FOOD
-     * ENTERTAINMENT
-     * TRANSPORTATION
-     * FAMILY
-     */
 }

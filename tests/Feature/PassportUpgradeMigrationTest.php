@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\Schema;
 use Laravel\Passport\Client;
 use Tests\TestCase;
 
-/**
- * An install that ran Passport 12 has the old oauth_clients columns and a plain-text secret.
- */
 class PassportUpgradeMigrationTest extends TestCase
 {
     use RefreshDatabase;

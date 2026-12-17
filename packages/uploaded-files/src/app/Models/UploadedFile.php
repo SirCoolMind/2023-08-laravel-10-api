@@ -37,21 +37,6 @@ class UploadedFile extends Model
         return \URL::signedRoute('files.download', ['id' => $this->id, 'filename' => $this->safe_filename], now()->addHour());
     }
 
-    /**
-     * Store uploaded file(s) and associate them with a given model.
-     *
-     * This method accepts a single file or an array of files, optionally compresses image quality,
-     * and delegates file handling to the handleFileUpload() method.
-     *
-     * If the model or files are missing, the method logs an error and returns early.
-     *
-     * @param  Model|null  $model  The model to associate the uploaded file(s) with.
-     * @param  string|null  $type  A type or category identifier for the file(s), e.g. image, document, etc.
-     * @param  \Illuminate\Http\UploadedFile|UploadedFile[]|null  $files  A single UploadedFile instance or an array of them.
-     * @param  array|null  $resizeTarget  Resize image size ([120,120])
-     * @param  int  $imageQualityCompress  Image compression quality (1–100) for images. Default is 75.
-     * @return void
-     */
     public static function store(?Model $model = null, ?string $type = null, \Illuminate\Http\UploadedFile|array|null $files = null, ?array $resizeTarget = null, int $imageQualityCompress = 75)
     {
         if (!$files || !$model) {
@@ -77,14 +62,6 @@ class UploadedFile extends Model
         }
     }
 
-    /**
-     * Sync files based on existingFiles input.
-     * If file exists in system but not in request, remove it.
-     * If nothing inside request, remove all.
-     *
-     * @param  Collection  $uploadedFiles  Collection of uploaded file models
-     * @param  array|null  $existingFiles  Input from the request
-     */
     public static function syncFiles(Collection $uploadedFiles, ?array $existingFiles = null): void
     {
         if (empty($existingFiles)) {
@@ -113,15 +90,6 @@ class UploadedFile extends Model
         }
     }
 
-    /**
-     * Delete a single uploaded file from the storage disk and database.
-     *
-     * @param  Model  $uploadedFile
-     *                               An Eloquent model instance representing the uploaded file. Must have a `path` attribute.
-     * @return void
-     *
-     * @throws \Exception If the provided model is invalid or deletion fails.
-     */
     public static function deleteFile($uploadedFile)
     {
         if (!$uploadedFile || !isset($uploadedFile->path)) {

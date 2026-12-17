@@ -14,13 +14,6 @@ use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Generate the AI summary of a meeting note.
- *
- * - One job per note at a time (a second "regenerate" while one is waiting is ignored).
- * - Timeouts, rate limits and server errors are retried with a backoff; other errors fail at once.
- * - The note's summary_status ends as "done" or "failed", which the SPA polls for.
- */
 #[DeleteWhenMissingModels]
 #[UniqueFor(600)]
 class SummarizeMeetingNote implements ShouldBeUnique, ShouldQueueAfterCommit
@@ -29,7 +22,6 @@ class SummarizeMeetingNote implements ShouldBeUnique, ShouldQueueAfterCommit
 
     public const ATTEMPTS = 3;
 
-    /** Seconds to wait before the 2nd and 3rd attempt. */
     private const BACKOFF = [30, 120];
 
     public int $tries = self::ATTEMPTS;
@@ -66,9 +58,6 @@ class SummarizeMeetingNote implements ShouldBeUnique, ShouldQueueAfterCommit
         $this->note->forceFill(['ai_summary' => $summary, 'summary_status' => MeetingNote::SUMMARY_DONE])->save();
     }
 
-    /**
-     * Crashes, timeouts and exhausted retries end here.
-     */
     public function failed(?Throwable $exception): void
     {
         $this->markFailed($exception);
