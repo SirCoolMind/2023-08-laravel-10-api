@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kedai Kopi Hafiz · demo site for Trackify Feedbacks</title>
+  <style>
+    body { margin: 0; font-family: Georgia, serif; background: #fbf6ef; color: #3b2a1e; }
+    header { background: #3b2a1e; color: #fbf6ef; padding: 18px 32px; display: flex; justify-content: space-between; align-items: center; }
+    header a { color: #fbf6ef; margin-left: 18px; }
+    main { max-width: 860px; margin: 0 auto; padding: 32px; }
+    section { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(59,42,30,.08); }
+    form.plain { display: grid; gap: 10px; max-width: 420px; }
+    form.plain input, form.plain textarea { padding: 10px; border: 1px solid #d8c7b5; border-radius: 8px; font: inherit; }
+    form.plain button { padding: 10px; background: #3b2a1e; color: #fff; border: 0; border-radius: 8px; font: inherit; cursor: pointer; }
+    .notice { padding: 10px 14px; border-radius: 8px; background: #e3f4e1; }
+    code { background: #f1e8dc; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+<header>
+  <strong>☕ Kedai Kopi Hafiz</strong>
+  <nav><a href="#menu">Menu</a><a href="#" data-trackify-feedback-open>Feedback</a></nav>
+</header>
+<main>
+  <section>
+    <h1>A pretend external website</h1>
+    <p>This page stands in for another website that installs the Trackify feedback form. Serve it from a different origin than the API, for example <code>python3 -m http.server 8090</code> in <code>public/</code>, then open
+      <code>http://localhost:8090/feedback-demo.html?key=fbk_…&amp;api=http://2023-08-laravel-10-api.localhost</code>.</p>
+    <p id="status"></p>
+  </section>
+
+  <section>
+    <h2>1. Floating bubble</h2>
+    <p>See the button in the bottom-right corner. The <em>Feedback</em> link in the header opens the same panel.</p>
+  </section>
+
+  <section>
+    <h2>2. Inline form</h2>
+    <div data-trackify-feedback></div>
+  </section>
+
+  <section>
+    <h2>3. Plain HTML form (no JavaScript)</h2>
+    <form class="plain" method="POST" id="plain-form">
+      <input name="name" placeholder="Name">
+      <input name="email" type="email" placeholder="Email">
+      <textarea name="message" placeholder="Your feedback" required></textarea>
+      <input type="hidden" name="_redirect" id="plain-redirect">
+      <input name="_hp" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">
+      <button type="submit">Send</button>
+    </form>
+  </section>
+</main>
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search)
+    var key = params.get('key')
+    var api = (params.get('api') || location.origin).replace(/\/+$/, '')
+    var status = document.getElementById('status')
+
+    if (params.get('feedback') === 'sent') status.innerHTML = '<span class="notice">Plain HTML form: feedback sent ✔</span>'
+    if (params.get('feedback') === 'error') status.innerHTML = '<span class="notice" style="background:#fde2e1">Plain HTML form: please check the form.</span>'
+    if (!key) { status.textContent = 'Add ?key=fbk_… (copy it from Trackify › Feedbacks › your website).'; return }
+
+    var form = document.getElementById('plain-form')
+    form.action = api + '/api/feedbacks/v1/public/' + encodeURIComponent(key)
+    document.getElementById('plain-redirect').value = location.href.split('?')[0] + '?key=' + encodeURIComponent(key) + '&api=' + encodeURIComponent(api)
+
+    var s = document.createElement('script')
+    s.src = api + '/js/trackify-feedback.js'
+    s.async = true
+    s.dataset.key = key
+    s.dataset.api = api
+    document.body.appendChild(s)
+  })()
+</script>
+</body>
+</html>
