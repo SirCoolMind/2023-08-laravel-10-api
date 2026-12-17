@@ -31,14 +31,10 @@ class ProjectController extends Controller
 
     public function show($id)
     {
-        $record = Project::accessibleBy()
+        $record = $this->orNotFound(Project::accessibleBy()
             ->with('members.user:id,name,email')
             ->withCount(['members', 'notes'])
-            ->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+            ->find($id));
 
         return response()->json(['data' => $record]);
     }
@@ -57,11 +53,7 @@ class ProjectController extends Controller
 
     public function update(Request $request, $id)
     {
-        $project = Project::accessibleBy()->find($id);
-
-        if (!$project) {
-            return $this->notFound();
-        }
+        $project = $this->orNotFound(Project::accessibleBy()->find($id));
 
         if (!$project->isManageableBy($request->user())) {
             return response()->json(['message' => __('Only the project owner or an admin can edit this project.')], 403);
@@ -77,11 +69,7 @@ class ProjectController extends Controller
 
     public function destroy(Request $request, $id)
     {
-        $project = Project::accessibleBy()->find($id);
-
-        if (!$project) {
-            return $this->notFound();
-        }
+        $project = $this->orNotFound(Project::accessibleBy()->find($id));
 
         if (!$project->isOwnedBy($request->user())) {
             return response()->json(['message' => __('Only the project owner can delete this project.')], 403);
@@ -89,7 +77,7 @@ class ProjectController extends Controller
 
         $project->delete();
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function rules(): array

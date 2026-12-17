@@ -24,6 +24,13 @@ trait BelongsToUser
         return $this->belongsTo(User::class);
     }
 
+    public function ensureOwner(): static
+    {
+        $this->user_id ??= static::resolveOwnerId();
+
+        return $this;
+    }
+
     public function scopeOwnedBy(Builder $query, User|int|null $user = null): Builder
     {
         return $query->where($this->qualifyColumn('user_id'), static::resolveOwnerId($user));

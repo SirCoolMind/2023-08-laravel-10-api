@@ -8,7 +8,6 @@ use HafizRuslan\KpopCollection\Http\Resources\KpopItemResource;
 use HafizRuslan\KpopCollection\Models\KpopItem;
 use HafizRuslan\UploadedFiles\Models\UploadedFile;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -88,11 +87,7 @@ class KpopItemController extends Controller
 
     public function show($id)
     {
-        $record = KpopItem::ownedBy()->with($this->withRelations())->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(KpopItem::findOwned($id, $this->withRelations()));
 
         return new KpopItemResource($record);
     }
@@ -104,26 +99,18 @@ class KpopItemController extends Controller
 
     public function update(Request $request, $id)
     {
-        $record = KpopItem::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(KpopItem::findOwned($id));
 
         return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        $record = KpopItem::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(KpopItem::findOwned($id));
 
         $record->delete();
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function save(Request $request, KpopItem $record, string $message)
@@ -156,8 +143,8 @@ class KpopItemController extends Controller
             return response()->json(['message' => __('Error saving record.'), 'errors' => $errors], 422);
         }
 
-        try {
-            $record = DB::transaction(function () use ($request, $record) {
+        $this->attemptOrFail(function () use ($request, $record) {
+            DB::transaction(function () use ($request, $record) {
                 $record->artist_name = $request->input('artist_name');
                 $record->kpop_era_id = $request->input('kpop_era_id.id');
                 $record->kpop_era_version_id = $request->input('kpop_era_version_id.id');
@@ -165,7 +152,7 @@ class KpopItemController extends Controller
                 $record->bought_price = $request->filled('bought_price') ? Money::toCents($request->input('bought_price')) : null;
                 $record->bought_place = $request->input('bought_place');
                 $record->bought_comment = $request->input('bought_comment');
-                $record->user_id ??= Auth::id();
+                $record->ensureOwner();
                 $record->project_id ??= KpopItem::DEFAULT_PROJECT_ID;
                 $record->save();
 
@@ -174,17 +161,10 @@ class KpopItemController extends Controller
                 if ($request->hasFile('photocard_image_upload')) {
                     UploadedFile::store($record, KpopItem::FileTypePhotocardImage, $request->file('photocard_image_upload'), null, 40);
                 }
-
-                return $record;
             });
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+        });
 
-        return response()->json([
-            'message' => $message,
-            'data'    => new KpopItemResource($record->load($this->withRelations())),
-        ]);
+        return $this->saved($message, new KpopItemResource($record->load($this->withRelations())));
     }
 
     private function withRelations(): array

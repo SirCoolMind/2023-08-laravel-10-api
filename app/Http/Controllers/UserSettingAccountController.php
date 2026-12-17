@@ -27,7 +27,7 @@ class UserSettingAccountController extends Controller
             return response()->json(['message' => __('You can only update your own account.')], 403);
         }
 
-        try {
+        $this->attemptOrFail(function () use ($request, $user) {
             DB::transaction(function () use ($request, $user) {
                 $user->update($request->safe()->only(['name', 'email']));
 
@@ -37,13 +37,8 @@ class UserSettingAccountController extends Controller
                     UploadedFile::store($user, User::FileTypeProfileImage, $request->file('profile_image_upload'), [120, 120], 90);
                 }
             });
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+        });
 
-        return response()->json([
-            'message' => __('Record successfully updated.'),
-            'data'    => new UserSettingAccountResource($user->refresh()),
-        ]);
+        return $this->saved(__('Record successfully updated.'), new UserSettingAccountResource($user->refresh()));
     }
 }

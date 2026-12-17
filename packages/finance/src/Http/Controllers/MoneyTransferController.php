@@ -43,11 +43,7 @@ class MoneyTransferController extends Controller
 
     public function show($id)
     {
-        $record = MoneyTransfer::ownedBy()->with($this->withRelations())->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyTransfer::findOwned($id, $this->withRelations()));
 
         return new MoneyTransferResource($record);
     }
@@ -59,24 +55,16 @@ class MoneyTransferController extends Controller
 
     public function update(Request $request, $id)
     {
-        $record = MoneyTransfer::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyTransfer::findOwned($id));
 
         return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        $record = MoneyTransfer::ownedBy()->with(['sourceTransaction', 'targetTransaction'])->find($id);
+        $record = $this->orNotFound(MoneyTransfer::findOwned($id, ['sourceTransaction', 'targetTransaction']));
 
-        if (!$record) {
-            return $this->notFound();
-        }
-
-        try {
+        $this->attemptOrFail(function () use ($record) {
             DB::transaction(function () use ($record) {
                 $accountIds = [$record->source_account_id, $record->target_account_id];
                 $date = $record->getTransactionDateInYmd();
@@ -87,43 +75,31 @@ class MoneyTransferController extends Controller
 
                 AccountBalance::recalculate($accountIds, $date);
             });
-        } catch (\Throwable $th) {
-            return $this->serverError($th, __('Error deleting record.'));
-        }
+        }, __('Error deleting record.'));
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function save(Request $request, MoneyTransfer $record, string $message)
     {
-        $validator = $this->getValidator($request);
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
+        $this->failIfInvalid($this->getValidator($request));
 
-        try {
-            $record = DB::transaction(function () use ($request, $record) {
-                $previousAccountIds = [$record->getOriginal('source_account_id'), $record->getOriginal('target_account_id')];
-                $previousDate = $record->exists ? $record->getTransactionDateInYmd() : null;
+        $record = $this->attemptOrFail(fn () => DB::transaction(function () use ($request, $record) {
+            $previousAccountIds = [$record->getOriginal('source_account_id'), $record->getOriginal('target_account_id')];
+            $previousDate = $record->exists ? $record->getTransactionDateInYmd() : null;
 
-                $record = $this->setRecord($request, $record);
-                $this->setTransactionItems($record);
+            $record = $this->setRecord($request, $record);
+            $this->setTransactionItems($record);
 
-                AccountBalance::recalculate(
-                    [...$previousAccountIds, $record->source_account_id, $record->target_account_id],
-                    collect([$previousDate, $record->getTransactionDateInYmd()])->filter()->min(),
-                );
+            AccountBalance::recalculate(
+                [...$previousAccountIds, $record->source_account_id, $record->target_account_id],
+                collect([$previousDate, $record->getTransactionDateInYmd()])->filter()->min(),
+            );
 
-                return $record;
-            });
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+            return $record;
+        }));
 
-        return response()->json([
-            'message' => $message,
-            'data'    => new MoneyTransferResource($record->load($this->withRelations())),
-        ]);
+        return $this->saved($message, new MoneyTransferResource($record->load($this->withRelations())));
     }
 
     private function setRecord(Request $request, MoneyTransfer $record): MoneyTransfer
@@ -133,8 +109,7 @@ class MoneyTransferController extends Controller
         $record->amount = Money::toCents($request->input('amount'));
         $record->transaction_date = Carbon::parse($request->input('transaction_date'))->setTimezone(config('app.timezone'));
         $record->description = $request->input('description');
-        $record->user_id ??= Auth::id();
-        $record->save();
+        $record->ensureOwner()->save();
 
         return $record;
     }

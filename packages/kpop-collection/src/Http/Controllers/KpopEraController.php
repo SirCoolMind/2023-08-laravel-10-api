@@ -9,7 +9,6 @@ use HafizRuslan\KpopCollection\Models\KpopEraVersion;
 use HafizRuslan\KpopCollection\Models\KpopItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class KpopEraController extends Controller
@@ -31,11 +30,7 @@ class KpopEraController extends Controller
 
     public function show($id)
     {
-        $record = KpopEra::with('versions')->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(KpopEra::with('versions')->find($id));
 
         return new KpopEraResource($record);
     }
@@ -47,22 +42,14 @@ class KpopEraController extends Controller
 
     public function update(Request $request, $id)
     {
-        $record = KpopEra::find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(KpopEra::find($id));
 
         return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        $record = KpopEra::find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(KpopEra::find($id));
 
         if (KpopItem::where('kpop_era_id', $record->id)->exists()) {
             return response()->json([
@@ -75,12 +62,12 @@ class KpopEraController extends Controller
             $record->delete();
         });
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function save(Request $request, KpopEra $record, string $message)
     {
-        $validator = Validator::make($request->all(), [
+        $this->validateOrFail($request->all(), [
             'name'            => ['required', 'string', 'max:255', Rule::unique('kpop_eras', 'name')->ignore($record->id)],
             'versions'        => ['array'],
             'versions.*.name' => ['required', 'string', 'max:255', 'distinct'],
@@ -88,28 +75,17 @@ class KpopEraController extends Controller
             'versions.*.name' => 'version name',
         ]);
 
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
-
-        try {
-            $record = DB::transaction(function () use ($request, $record) {
+        $this->attemptOrFail(function () use ($request, $record) {
+            DB::transaction(function () use ($request, $record) {
                 $record->name = $request->input('name');
                 $record->project_id = KpopEra::DEFAULT_PROJECT_ID;
                 $record->save();
 
                 $this->syncVersions($request->input('versions', []), $record);
-
-                return $record;
             });
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+        });
 
-        return response()->json([
-            'message' => $message,
-            'data'    => new KpopEraResource($record->load('versions')),
-        ]);
+        return $this->saved($message, new KpopEraResource($record->load('versions')));
     }
 
     private function syncVersions(array $incoming, KpopEra $record): void

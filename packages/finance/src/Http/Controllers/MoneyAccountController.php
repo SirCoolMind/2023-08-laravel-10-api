@@ -8,7 +8,6 @@ use HafizRuslan\Finance\Models\MoneyAccount;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class MoneyAccountController extends Controller
@@ -27,11 +26,7 @@ class MoneyAccountController extends Controller
 
     public function show($id)
     {
-        $record = MoneyAccount::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyAccount::findOwned($id));
 
         return new MoneyAccountResource($record);
     }
@@ -43,22 +38,14 @@ class MoneyAccountController extends Controller
 
     public function update(Request $request, $id)
     {
-        $record = MoneyAccount::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyAccount::findOwned($id));
 
         return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        $record = MoneyAccount::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyAccount::findOwned($id));
 
         if ($record->transactions()->exists()) {
             return response()->json([
@@ -71,12 +58,12 @@ class MoneyAccountController extends Controller
             $record->delete();
         });
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function save(Request $request, MoneyAccount $record, string $message)
     {
-        $validator = Validator::make($request->all(), [
+        $this->validateOrFail($request->all(), [
             'name' => [
                 'required',
                 'string',
@@ -86,22 +73,12 @@ class MoneyAccountController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
-
-        try {
+        $this->attemptOrFail(function () use ($request, $record) {
             $record->name = $request->input('name');
             $record->description = $request->input('description');
-            $record->user_id ??= Auth::id();
-            $record->save();
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+            $record->ensureOwner()->save();
+        });
 
-        return response()->json([
-            'message' => $message,
-            'data'    => new MoneyAccountResource($record),
-        ]);
+        return $this->saved($message, new MoneyAccountResource($record));
     }
 }

@@ -11,7 +11,6 @@ use HafizRuslan\Finance\Models\MoneyTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 
@@ -34,11 +33,7 @@ class MoneyCategoryController extends Controller
 
     public function show($id)
     {
-        $record = MoneyCategory::ownedBy()->with('subCategory')->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyCategory::findOwned($id, ['subCategory']));
 
         return new MoneyCategoryResource($record);
     }
@@ -50,22 +45,14 @@ class MoneyCategoryController extends Controller
 
     public function update(Request $request, $id)
     {
-        $record = MoneyCategory::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyCategory::findOwned($id));
 
         return $this->save($request, $record, __('Record successfully updated.'));
     }
 
     public function destroy($id)
     {
-        $record = MoneyCategory::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyCategory::findOwned($id));
 
         if (MoneyTransaction::where('money_category_id', $record->id)->exists()) {
             return response()->json([
@@ -78,12 +65,12 @@ class MoneyCategoryController extends Controller
             $record->delete();
         });
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function save(Request $request, MoneyCategory $record, string $message)
     {
-        $validator = Validator::make($request->all(), [
+        $this->validateOrFail($request->all(), [
             'name' => [
                 'required',
                 'string',
@@ -103,30 +90,18 @@ class MoneyCategoryController extends Controller
             'sub_categories.*.name' => 'sub category name',
         ]);
 
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
-
-        try {
-            $record = DB::transaction(function () use ($request, $record) {
+        $this->attemptOrFail(function () use ($request, $record) {
+            DB::transaction(function () use ($request, $record) {
                 $record->name = $request->input('name');
                 $record->description = $request->input('description');
                 $record->type = $request->input('type.id');
-                $record->user_id ??= Auth::id();
-                $record->save();
+                $record->ensureOwner()->save();
 
                 $this->syncSubCategories($request->input('sub_categories', []), $record);
-
-                return $record;
             });
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+        });
 
-        return response()->json([
-            'message' => $message,
-            'data'    => new MoneyCategoryResource($record->load('subCategory')),
-        ]);
+        return $this->saved($message, new MoneyCategoryResource($record->load('subCategory')));
     }
 
     private function syncSubCategories(array $incoming, MoneyCategory $record): void

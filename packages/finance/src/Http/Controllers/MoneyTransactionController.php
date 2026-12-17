@@ -45,41 +45,23 @@ class MoneyTransactionController extends Controller
 
     public function show($id)
     {
-        $record = MoneyTransaction::ownedBy()->with($this->withRelations())->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyTransaction::findOwned($id, $this->withRelations()));
 
         return new MoneyTransactionResource($record);
     }
 
     public function store(Request $request)
     {
-        $validator = $this->getValidator($request);
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
+        $this->failIfInvalid($this->getValidator($request));
 
-        try {
-            $record = DB::transaction(fn () => $this->setRecord($request, new MoneyTransaction()));
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+        $record = $this->attemptOrFail(fn () => DB::transaction(fn () => $this->setRecord($request, new MoneyTransaction())));
 
-        return response()->json([
-            'message' => __('Record successfully created.'),
-            'data'    => new MoneyTransactionResource($record->load($this->withRelations())),
-        ]);
+        return $this->saved(__('Record successfully created.'), new MoneyTransactionResource($record->load($this->withRelations())));
     }
 
     public function update(Request $request, $id)
     {
-        $record = MoneyTransaction::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyTransaction::findOwned($id));
 
         if ($record->money_transfer_id) {
             return response()->json([
@@ -88,30 +70,16 @@ class MoneyTransactionController extends Controller
             ], 422);
         }
 
-        $validator = $this->getValidator($request);
-        if ($validator->fails()) {
-            return $this->validationFailed($validator);
-        }
+        $this->failIfInvalid($this->getValidator($request));
 
-        try {
-            $record = DB::transaction(fn () => $this->setRecord($request, $record));
-        } catch (\Throwable $th) {
-            return $this->serverError($th);
-        }
+        $record = $this->attemptOrFail(fn () => DB::transaction(fn () => $this->setRecord($request, $record)));
 
-        return response()->json([
-            'message' => __('Record successfully updated.'),
-            'data'    => new MoneyTransactionResource($record->load($this->withRelations())),
-        ]);
+        return $this->saved(__('Record successfully updated.'), new MoneyTransactionResource($record->load($this->withRelations())));
     }
 
     public function destroy($id)
     {
-        $record = MoneyTransaction::ownedBy()->find($id);
-
-        if (!$record) {
-            return $this->notFound();
-        }
+        $record = $this->orNotFound(MoneyTransaction::findOwned($id));
 
         if ($record->money_transfer_id) {
             return response()->json([
@@ -126,7 +94,7 @@ class MoneyTransactionController extends Controller
 
         AccountBalance::recalculate($accountId, $date);
 
-        return response()->json(['message' => __('Record successfully deleted.')]);
+        return $this->deleted();
     }
 
     private function setRecord(Request $request, MoneyTransaction $record): MoneyTransaction
@@ -141,8 +109,7 @@ class MoneyTransactionController extends Controller
         $record->money_subcategory_id = $request->input('money_subcategory.id');
         $record->money_account_id = $request->input('money_account.id');
         $record->type = $request->input('type.id');
-        $record->user_id ??= Auth::id();
-        $record->save();
+        $record->ensureOwner()->save();
 
         UploadedFile::syncFiles($record->transactionImages, $request->input('transaction_images'));
 
