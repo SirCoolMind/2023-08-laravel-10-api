@@ -9,7 +9,6 @@ use HafizRuslan\Finance\Enums\FinanceTypeEnum;
 use HafizRuslan\Finance\Http\Resources\MoneyTransactionResource;
 use HafizRuslan\Finance\Models\MoneyTransaction;
 use HafizRuslan\Finance\Support\AccountBalance;
-use HafizRuslan\UploadedFiles\Models\UploadedFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -111,11 +110,13 @@ class MoneyTransactionController extends Controller
         $record->type = $request->input('type.id');
         $record->ensureOwner()->save();
 
-        UploadedFile::syncFiles($record->transactionImages, $request->input('transaction_images'));
-
-        if ($request->hasFile('transaction_images_upload')) {
-            UploadedFile::store($record, MoneyTransaction::FileTypeTransactionImages, $request->file('transaction_images_upload'));
-        }
+        $record->syncAttachments(
+            $request,
+            relation: 'transactionImages',
+            type: MoneyTransaction::FileTypeTransactionImages,
+            keptKey: 'transaction_images',
+            uploadKey: 'transaction_images_upload',
+        );
 
         // Recalculate balances from the earliest affected date, for both old and new account.
         AccountBalance::recalculate(

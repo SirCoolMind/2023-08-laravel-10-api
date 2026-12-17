@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateUserSettingRequest;
 use App\Http\Resources\UserSettingAccountResource;
 use App\Models\User;
-use HafizRuslan\UploadedFiles\Models\UploadedFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -31,11 +30,15 @@ class UserSettingAccountController extends Controller
             DB::transaction(function () use ($request, $user) {
                 $user->update($request->safe()->only(['name', 'email']));
 
-                UploadedFile::syncFiles($user->profileImages, $request->input('profile_image'));
-
-                if ($request->hasFile('profile_image_upload')) {
-                    UploadedFile::store($user, User::FileTypeProfileImage, $request->file('profile_image_upload'), [120, 120], 90);
-                }
+                $user->syncAttachments(
+                    $request,
+                    relation: 'profileImages',
+                    type: User::FileTypeProfileImage,
+                    keptKey: 'profile_image',
+                    uploadKey: 'profile_image_upload',
+                    resizeTarget: [120, 120],
+                    imageQuality: 90,
+                );
             });
         });
 

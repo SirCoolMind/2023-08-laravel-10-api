@@ -5,7 +5,7 @@ namespace HafizRuslan\Finance\Models;
 use App\Models\Concerns\BelongsToUser;
 use Carbon\Carbon;
 use HafizRuslan\Finance\Enums\FinanceTypeEnum;
-use HafizRuslan\UploadedFiles\Models\UploadedFile;
+use HafizRuslan\UploadedFiles\Models\Concerns\HasAttachments;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class MoneyTransaction extends Model
 {
     use BelongsToUser;
+    use HasAttachments;
     use HasFactory;
     use SoftDeletes;
 
@@ -40,8 +41,7 @@ class MoneyTransaction extends Model
 
     public function transactionImages()
     {
-        return $this->morphMany(UploadedFile::class, 'model')
-            ->where('type', self::FileTypeTransactionImages);
+        return $this->attachmentsOfType(self::FileTypeTransactionImages);
     }
 
     public function moneyCategory()

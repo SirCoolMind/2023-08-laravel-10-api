@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Support\Money;
 use HafizRuslan\KpopCollection\Http\Resources\KpopItemResource;
 use HafizRuslan\KpopCollection\Models\KpopItem;
-use HafizRuslan\UploadedFiles\Models\UploadedFile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -156,11 +155,14 @@ class KpopItemController extends Controller
                 $record->project_id ??= KpopItem::DEFAULT_PROJECT_ID;
                 $record->save();
 
-                UploadedFile::syncFiles($record->photocardImages, $request->input('photocard_image'));
-
-                if ($request->hasFile('photocard_image_upload')) {
-                    UploadedFile::store($record, KpopItem::FileTypePhotocardImage, $request->file('photocard_image_upload'), null, 40);
-                }
+                $record->syncAttachments(
+                    $request,
+                    relation: 'photocardImages',
+                    type: KpopItem::FileTypePhotocardImage,
+                    keptKey: 'photocard_image',
+                    uploadKey: 'photocard_image_upload',
+                    imageQuality: 40,
+                );
             });
         });
 

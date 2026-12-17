@@ -3,7 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use HafizRuslan\UploadedFiles\Models\UploadedFile;
+use HafizRuslan\UploadedFiles\Models\Concerns\HasAttachments;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -13,6 +13,7 @@ use Laravel\Passport\HasApiTokens;
 class User extends Authenticatable implements OAuthenticatable
 {
     use HasApiTokens;
+    use HasAttachments;
     use HasFactory;
     use Notifiable;
 
@@ -44,7 +45,6 @@ class User extends Authenticatable implements OAuthenticatable
 
     public function profileImages()
     {
-        return $this->morphMany(UploadedFile::class, 'model')
-            ->where('type', self::FileTypeProfileImage);
+        return $this->attachmentsOfType(self::FileTypeProfileImage);
     }
 }

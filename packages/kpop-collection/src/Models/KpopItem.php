@@ -3,13 +3,14 @@
 namespace HafizRuslan\KpopCollection\Models;
 
 use App\Models\Concerns\BelongsToUser;
-use HafizRuslan\UploadedFiles\Models\UploadedFile;
+use HafizRuslan\UploadedFiles\Models\Concerns\HasAttachments;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class KpopItem extends Model
 {
     use BelongsToUser;
+    use HasAttachments;
     use SoftDeletes;
 
     protected $table = 'kpop_items';
@@ -32,7 +33,6 @@ class KpopItem extends Model
 
     public function photocardImages()
     {
-        return $this->morphMany(UploadedFile::class, 'model')
-            ->where('type', self::FileTypePhotocardImage);
+        return $this->attachmentsOfType(self::FileTypePhotocardImage);
     }
 }
