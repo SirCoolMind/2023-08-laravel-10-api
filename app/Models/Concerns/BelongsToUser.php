@@ -9,6 +9,16 @@ use Illuminate\Support\Facades\Auth;
 
 trait BelongsToUser
 {
+    public static function resolveOwnerId(User|int|null $user = null): int|string|null
+    {
+        return $user instanceof User ? $user->getKey() : ($user ?? Auth::id());
+    }
+
+    public static function findOwned(int|string $id, array $with = [], User|int|null $user = null): ?static
+    {
+        return static::ownedBy($user)->with($with)->find($id);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -16,8 +26,11 @@ trait BelongsToUser
 
     public function scopeOwnedBy(Builder $query, User|int|null $user = null): Builder
     {
-        $userId = $user instanceof User ? $user->getKey() : ($user ?? Auth::id());
+        return $query->where($this->qualifyColumn('user_id'), static::resolveOwnerId($user));
+    }
 
-        return $query->where($this->qualifyColumn('user_id'), $userId);
+    public function isOwnedBy(?User $user): bool
+    {
+        return $user !== null && (int) $this->user_id === (int) $user->getKey();
     }
 }

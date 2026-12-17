@@ -2,13 +2,15 @@
 
 namespace HafizRuslan\WorkProject\Models;
 
+use App\Models\Concerns\BelongsToUser;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
 
 class Project extends Model
 {
+    use BelongsToUser;
+
     protected $table = 'wproject_projects';
 
     protected $fillable = [
@@ -35,10 +37,10 @@ class Project extends Model
 
     public function scopeAccessibleBy(Builder $query, User|int|null $user = null): Builder
     {
-        $userId = $user instanceof User ? $user->getKey() : ($user ?? Auth::id());
+        $userId = static::resolveOwnerId($user);
 
         return $query->where(function (Builder $query) use ($userId) {
-            $query->where($this->qualifyColumn('user_id'), $userId)
+            $query->ownedBy($userId)
                 ->orWhereHas('members', fn (Builder $members) => $members->where('user_id', $userId));
         });
     }
@@ -54,7 +56,7 @@ class Project extends Model
             return false;
         }
 
-        return (int) $this->user_id === (int) $user->getKey()
+        return $this->isOwnedBy($user)
             || $this->members()->where('user_id', $user->getKey())->where('role', 'admin')->exists();
     }
 

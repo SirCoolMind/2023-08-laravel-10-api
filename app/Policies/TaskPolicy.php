@@ -9,21 +9,16 @@ class TaskPolicy
 {
     public function view(User $user, Task $task): bool
     {
-        return $this->owns($user, $task);
+        return $task->isOwnedBy($user);
     }
 
     public function update(User $user, Task $task): bool
     {
-        return $this->owns($user, $task);
+        return $task->isOwnedBy($user);
     }
 
     public function delete(User $user, Task $task): bool
     {
-        return $this->owns($user, $task);
-    }
-
-    private function owns(User $user, Task $task): bool
-    {
-        return (int) $task->user_id === (int) $user->id;
+        return $task->isOwnedBy($user);
     }
 }

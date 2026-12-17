@@ -83,7 +83,7 @@ class ProjectController extends Controller
             return $this->notFound();
         }
 
-        if ((int) $project->user_id !== (int) $request->user()->id) {
+        if (!$project->isOwnedBy($request->user())) {
             return response()->json(['message' => __('Only the project owner can delete this project.')], 403);
         }
 
