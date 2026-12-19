@@ -37,7 +37,8 @@
             "HafizRuslan\\Finance\\": "packages/finance/src/",
             "HafizRuslan\\WorkProject\\": "packages/work-project/src/",
             "HafizRuslan\\UploadedFiles\\": "packages/uploaded-files/src/",
-            "HafizRuslan\\Feedbacks\\": "packages/feedbacks/src/"
+            "HafizRuslan\\Feedbacks\\": "packages/feedbacks/src/",
+            "HafizRuslan\\Vehicles\\": "packages/vehicles/src/"
         }
     },
     "autoload-dev": {

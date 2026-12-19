@@ -6,6 +6,7 @@ use HafizRuslan\Feedbacks\FeedbacksServiceProvider;
 use HafizRuslan\Finance\FinanceServiceProvider;
 use HafizRuslan\KpopCollection\KpopCollectionServiceProvider;
 use HafizRuslan\UploadedFiles\UploadedFilesServiceProvider;
+use HafizRuslan\Vehicles\VehiclesServiceProvider;
 use HafizRuslan\WorkProject\WorkProjectServiceProvider;
 
 return [
@@ -14,6 +15,7 @@ return [
 
     // Feature packages under packages/*
     FeedbacksServiceProvider::class,
+    VehiclesServiceProvider::class,
     FinanceServiceProvider::class,
     KpopCollectionServiceProvider::class,
     UploadedFilesServiceProvider::class,
