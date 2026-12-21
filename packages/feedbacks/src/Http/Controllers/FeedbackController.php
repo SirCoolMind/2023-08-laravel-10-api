@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use HafizRuslan\Feedbacks\Models\Feedback;
 use HafizRuslan\Feedbacks\Models\FeedbackWebsite;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class FeedbackController extends Controller
 {
@@ -17,6 +18,7 @@ class FeedbackController extends Controller
         $status = request()->input('status');
 
         $records = $website->feedbacks()
+            ->with('ticket:id,title,stage')
             ->when($search, fn ($query) => $query->where(fn ($query) => $query
                 ->where('message', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%")
@@ -35,7 +37,7 @@ class FeedbackController extends Controller
         $websiteId = request()->input('website_id');
 
         $records = Feedback::ownedBy()
-            ->with('website:id,name,url')
+            ->with(['website:id,name,url', 'ticket:id,title,stage'])
             ->when($websiteId, fn ($query) => $query->where('website_id', $websiteId))
             ->when($search, fn ($query) => $query->where(fn ($query) => $query
                 ->where('message', 'like', "%{$search}%")
@@ -51,7 +53,7 @@ class FeedbackController extends Controller
 
     public function show($id)
     {
-        $feedback = $this->orNotFound(Feedback::ownedBy()->with('website:id,name,url')->find($id));
+        $feedback = $this->orNotFound(Feedback::ownedBy()->with(['website:id,name,url', 'ticket:id,title,stage,branch'])->find($id));
 
         return response()->json(['data' => $feedback]);
     }
@@ -62,20 +64,35 @@ class FeedbackController extends Controller
 
         $data = $request->validate(['note' => ['nullable', 'string', 'max:5000']]);
 
-        $feedback->update([
-            'resolved_at'     => now(),
-            'resolution_note' => $data['note'] ?? null,
-            'read_at'         => $feedback->read_at ?? now(),
-        ]);
+        $feedback->close('resolved', $data['note'] ?? null);
 
         return response()->json(['message' => __('Record successfully updated.'), 'data' => $feedback]);
+    }
+
+    public function setStatus(Request $request, $id)
+    {
+        $feedback = $this->orNotFound(Feedback::ownedBy()->find($id));
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['new', 'resolved', 'dismissed'])],
+            'note'   => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        if ($data['status'] === 'new') {
+            $feedback->update(['ticket_id' => null]);
+            $feedback->reopen();
+        } else {
+            $feedback->close($data['status'], $data['note'] ?? null);
+        }
+
+        return response()->json(['message' => __('Record successfully updated.'), 'data' => $feedback->load('ticket:id,title,stage')]);
     }
 
     public function unresolve($id)
     {
         $feedback = $this->orNotFound(Feedback::ownedBy()->find($id));
 
-        $feedback->update(['resolved_at' => null, 'resolution_note' => null]);
+        $feedback->reopen();
 
         return response()->json(['message' => __('Record successfully updated.'), 'data' => $feedback]);
     }

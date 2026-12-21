@@ -3,6 +3,7 @@
 namespace HafizRuslan\Feedbacks\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use HafizRuslan\Feedbacks\Models\Feedback;
 use HafizRuslan\Feedbacks\Models\FeedbackWebsite;
 use HafizRuslan\Feedbacks\Support\EmbedSnippets;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class WebsiteController extends Controller
         $search = request()->input('q');
 
         $records = FeedbackWebsite::ownedBy()
-            ->withCount(['feedbacks', 'feedbacks as unread_count' => fn ($q) => $q->whereNull('read_at'), 'feedbacks as open_count' => fn ($q) => $q->whereNull('resolved_at')])
+            ->withCount(['feedbacks', 'feedbacks as unread_count' => fn ($q) => $q->whereNull('read_at'), 'feedbacks as open_count' => fn ($q) => $q->whereIn('status', Feedback::OPEN_STATUSES), 'feedbacks as new_count' => fn ($q) => $q->where('status', 'new')])
             ->withMax('feedbacks as last_feedback_at', 'created_at')
             ->when($search, fn ($query) => $query->where(fn ($query) => $query
                 ->where('name', 'like', "%{$search}%")
@@ -84,7 +85,7 @@ class WebsiteController extends Controller
     private function findOwned($id): ?FeedbackWebsite
     {
         return FeedbackWebsite::ownedBy()
-            ->withCount(['feedbacks', 'feedbacks as unread_count' => fn ($q) => $q->whereNull('read_at'), 'feedbacks as open_count' => fn ($q) => $q->whereNull('resolved_at')])
+            ->withCount(['feedbacks', 'feedbacks as unread_count' => fn ($q) => $q->whereNull('read_at'), 'feedbacks as open_count' => fn ($q) => $q->whereIn('status', Feedback::OPEN_STATUSES), 'feedbacks as new_count' => fn ($q) => $q->where('status', 'new')])
             ->find($id);
     }
 

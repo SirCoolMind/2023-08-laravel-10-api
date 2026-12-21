@@ -84,3 +84,36 @@ A: On the owner's machine in `~/.config/trackify/feedback-repos.json` (domain �
 
 **Q: Feedback is written by anonymous visitors. Can it steer the agent?**
 A: It must not. The helper prints visitor text inside `<untrusted-visitor-text nonce=…>` blocks, with a random nonce in the closing tag, after stripping terminal escapes and hidden Unicode. A heuristic flags messages that address an AI, ask for commands, secrets, pushes or deploys, or ask to hide something from the owner. `/betulkan-feedback` can only be started by the owner (`disable-model-invocation`). It never runs anything feedback suggests, stays inside the mapped repo, works on a new branch, and asks before resolving, pushing or deploying.
+
+## Feedback status and helpdesk tickets
+
+**Q: What status can a feedback item have?**
+A: `status` on `feedbacks`: `new` (not triaged), `ticket` (being worked on in a ticket), `resolved`, `dismissed` (spam, not actionable, won't fix). Open means `new` or `ticket`. `read_at` stays separate: it only says the owner has seen it. `resolved_at` and `resolution_note` record when and why an item was closed, whether resolved or dismissed. The migration marks items that already had `resolved_at` as `resolved`. `PATCH feedbacks/{id}/status` sets `new`, `resolved` or `dismissed`, with a note. `ticket` is only set by linking to a ticket.
+
+**Q: Why a separate ticket, and not more feedback statuses?**
+A: The work has its own life: several visitors often report the same bug, and the fix has its own analysis, branch, test result and deploy. `feedback_tickets` belongs to the owner and one website. `feedbacks.ticket_id` links any number of that website's feedback items. `feedback_ticket_events` is the timeline, and every entry records who acted: `owner` or `claude`.
+
+**Q: Which stages, and which moves are allowed?**
+A: `analyze → fix → test → ready → deployed → closed`, plus `cancelled`.
+- A failed test goes back to `fix`, and entering `fix` clears the old test result.
+- `ready` needs `test_status = passed`.
+- `ready` may also go straight to `closed`, for fixes that need no deploy.
+- `deployed` can go back to `fix` if the fix didn't hold.
+- `closed` and `cancelled` can be reopened to `analyze`.
+- Closing marks the linked feedback `resolved`, with the closing note. Cancelling marks it `dismissed`. Reopening sets it back to `ticket`.
+- Each move answers with `next_stages`. A refused move answers 422 with the allowed stages.
+
+**Q: How is deploy gated?**
+A: `deployed` is refused until `deploy_confirmed_at` is set. `POST tickets/{id}/confirm-deploy` sets it only for an owner token. The Claude Code fixer token (any Passport token named `claude-feedback-fixer…`, see `Support/Actor`) gets 403. In practice the owner presses **Confirm deploy** on the ticket in the SPA. Moving back to `analyze` or `fix` withdraws the confirmation, and so does `revoke-deploy`. On the Claude side, `trackify_feedback.py deploy` refuses unless the ticket is confirmed. It runs only the deploy command the owner configured locally, on the ticket's tested branch.
+
+**Q: Endpoints?**
+A: Admin, owner only:
+- `GET|POST tickets`: list with `stage=open|<stage>`, `website_id`, `q`; ordered by priority, then most recently updated.
+- `GET|PATCH|DELETE tickets/{id}`: deleting sends linked feedback back to `new`.
+- `POST tickets/{id}/stage` with `{stage, note}`
+- `POST tickets/{id}/confirm-deploy`, `POST tickets/{id}/revoke-deploy`
+- `POST tickets/{id}/notes` with `{body}`
+- `POST tickets/{id}/feedbacks` with `{feedback_ids}`, `DELETE tickets/{id}/feedbacks/{feedback}`
+
+**Q: Frontend?**
+A: Feedbacks → **Tickets**. The board has a column per open stage, plus an "All tickets" list. The ticket page has a stage stepper, a section per step (analysis, possible fix and branch, test result and notes, deploy with Confirm deploy), move buttons that explain why a move is blocked, the linked feedback, and the timeline with notes. The website inbox has a Status column and filter, "Turn into a ticket" for one item or several selected, Resolve, Dismiss and Reopen.
