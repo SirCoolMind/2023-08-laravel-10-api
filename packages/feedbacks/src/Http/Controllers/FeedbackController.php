@@ -5,6 +5,7 @@ namespace HafizRuslan\Feedbacks\Http\Controllers;
 use App\Http\Controllers\Controller;
 use HafizRuslan\Feedbacks\Models\Feedback;
 use HafizRuslan\Feedbacks\Models\FeedbackWebsite;
+use Illuminate\Http\Request;
 
 class FeedbackController extends Controller
 {
@@ -20,13 +21,63 @@ class FeedbackController extends Controller
                 ->where('message', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")))
-            ->when($status === 'unread', fn ($query) => $query->whereNull('read_at'))
-            ->when($status === 'read', fn ($query) => $query->whereNotNull('read_at'))
+            ->status($status)
             ->orderBy('created_at', $this->sortKey() === 'created_at' ? $this->sortDirection() : 'desc')
             ->orderByDesc('id')
             ->paginate($this->perPage(20));
 
         return response()->json($records);
+    }
+
+    public function all()
+    {
+        $search = request()->input('q');
+        $websiteId = request()->input('website_id');
+
+        $records = Feedback::ownedBy()
+            ->with('website:id,name,url')
+            ->when($websiteId, fn ($query) => $query->where('website_id', $websiteId))
+            ->when($search, fn ($query) => $query->where(fn ($query) => $query
+                ->where('message', 'like', "%{$search}%")
+                ->orWhere('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%")))
+            ->status(request()->input('status'))
+            ->orderBy('created_at', $this->sortKey() === 'created_at' ? $this->sortDirection() : 'desc')
+            ->orderByDesc('id')
+            ->paginate($this->perPage(50));
+
+        return response()->json($records);
+    }
+
+    public function show($id)
+    {
+        $feedback = $this->orNotFound(Feedback::ownedBy()->with('website:id,name,url')->find($id));
+
+        return response()->json(['data' => $feedback]);
+    }
+
+    public function resolve(Request $request, $id)
+    {
+        $feedback = $this->orNotFound(Feedback::ownedBy()->find($id));
+
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:5000']]);
+
+        $feedback->update([
+            'resolved_at'     => now(),
+            'resolution_note' => $data['note'] ?? null,
+            'read_at'         => $feedback->read_at ?? now(),
+        ]);
+
+        return response()->json(['message' => __('Record successfully updated.'), 'data' => $feedback]);
+    }
+
+    public function unresolve($id)
+    {
+        $feedback = $this->orNotFound(Feedback::ownedBy()->find($id));
+
+        $feedback->update(['resolved_at' => null, 'resolution_note' => null]);
+
+        return response()->json(['message' => __('Record successfully updated.'), 'data' => $feedback]);
     }
 
     public function markRead($id)

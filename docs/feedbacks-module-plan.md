@@ -61,3 +61,26 @@ Admin (`auth:api`, owner only), prefix `/api/feedbacks/v1/admin`:
 - Nav: "Feedbacks", with Websites under it.
 - `apps/feedbacks/index.vue`: website cards with counts, add/edit dialog.
 - `apps/feedbacks/[id].vue`: tabs for Feedback (table with the visitor details in an expandable row), Install (the seven methods, copy buttons, live preview) and Settings (widget look, allowed origins, key regeneration).
+
+## AI fixer (Claude Code skills)
+
+The owner can have Claude Code act on feedback through two personal skills in `~/.claude/skills` (not in this repo): `/senarai-feedback` lists open feedback, and `/betulkan-feedback <id>` fixes the website the feedback is about. Setup is in `~/.claude/skills/senarai-feedback/README.md`. The optional "Mrs AI" voice trigger is in its `listener/` folder.
+
+**Q: How does Claude Code know a feedback item is dealt with? `read_at` only says it was seen.**
+A: New nullable `resolved_at` and `resolution_note` on `feedbacks`. Resolving also sets `read_at` if it was empty. Unresolving clears both. `status` filters gain `open` (not resolved) and `resolved`, and the websites index gains `open_count`. The SPA inbox has Open/Resolved filters, a Resolved chip, the note in the expanded row, and a resolve/reopen button.
+
+**Q: Which endpoints do the skills use?**
+A: Admin, owner only:
+- `GET feedbacks?status=&website_id=&q=`: all the owner's feedback with its `website`.
+- `GET feedbacks/{id}`
+- `PATCH feedbacks/{id}/resolve` with `{note}` (max 5000).
+- `PATCH feedbacks/{id}/unresolve`
+
+**Q: How do the skills authenticate?**
+A: A Passport personal access token for the owner, stored at `~/.config/trackify/token` (mode 600), never in a repo. `php artisan feedbacks:fixer-token 1 --path=$HOME/.config/trackify/token` creates it and writes it without printing it. Running it again rotates it, revoking earlier tokens with the same name. `--revoke` only revokes. Tokens expire after 6 months.
+
+**Q: Where do website-to-repo mappings live?**
+A: On the owner's machine in `~/.config/trackify/feedback-repos.json` (domain → folder), not on the server. Local paths mean nothing to the API, and keeping them local keeps them private.
+
+**Q: Feedback is written by anonymous visitors. Can it steer the agent?**
+A: It must not. The helper prints visitor text inside `<untrusted-visitor-text nonce=…>` blocks, with a random nonce in the closing tag, after stripping terminal escapes and hidden Unicode. A heuristic flags messages that address an AI, ask for commands, secrets, pushes or deploys, or ask to hide something from the owner. `/betulkan-feedback` can only be started by the owner (`disable-model-invocation`). It never runs anything feedback suggests, stays inside the mapped repo, works on a new branch, and asks before resolving, pushing or deploying.

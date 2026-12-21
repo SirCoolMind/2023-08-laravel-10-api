@@ -2,6 +2,7 @@
 
 namespace HafizRuslan\Feedbacks;
 
+use HafizRuslan\Feedbacks\Console\FixerTokenCommand;
 use HafizRuslan\Feedbacks\Http\Middleware\PublicFeedbackCors;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Http\Kernel;
@@ -17,6 +18,10 @@ class FeedbacksServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/routes/web.php');
         $this->loadMigrationsFrom(__DIR__.'/database/migrations');
         $this->loadViewsFrom(__DIR__.'/resources/views', 'feedbacks');
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([FixerTokenCommand::class]);
+        }
 
         $this->app->make(Kernel::class)->prependMiddleware(PublicFeedbackCors::class);
 

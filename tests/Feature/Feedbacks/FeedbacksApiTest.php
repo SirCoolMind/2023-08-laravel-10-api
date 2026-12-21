@@ -221,4 +221,64 @@ class FeedbacksApiTest extends TestCase
         $this->deleteJson(self::ADMIN."/feedbacks/{$first->id}")->assertOk();
         $this->assertSame(1, Feedback::count());
     }
+
+    public function test_owner_lists_all_feedback_and_resolves_it_with_a_note()
+    {
+        $kopi = $this->website();
+        $teh = $this->website(['name' => 'Kedai Teh', 'url' => 'https://teh.example.com']);
+        $bug = $kopi->feedbacks()->create(['message' => 'Menu button broken']);
+        $teh->feedbacks()->create(['message' => 'Love it']);
+        $other = FeedbackWebsite::create(['user_id' => User::factory()->create()->id, 'name' => 'Not mine']);
+        $notMine = $other->feedbacks()->create(['message' => 'Hidden']);
+
+        Passport::actingAs($this->user);
+
+        $this->getJson(self::ADMIN.'/feedbacks')->assertOk()->assertJsonPath('total', 2)
+            ->assertJsonPath('data.0.website.name', 'Kedai Teh');
+        $this->getJson(self::ADMIN."/feedbacks?website_id={$kopi->id}")->assertJsonPath('total', 1);
+        $this->getJson(self::ADMIN."/feedbacks/{$bug->id}")->assertOk()
+            ->assertJsonPath('data.message', 'Menu button broken')
+            ->assertJsonPath('data.website.url', 'https://kopi.example.com');
+        $this->getJson(self::ADMIN."/feedbacks/{$notMine->id}")->assertNotFound();
+        $this->patchJson(self::ADMIN."/feedbacks/{$notMine->id}/resolve")->assertNotFound();
+
+        $this->patchJson(self::ADMIN."/feedbacks/{$bug->id}/resolve", ['note' => str_repeat('x', 5001)])->assertUnprocessable();
+        $this->patchJson(self::ADMIN."/feedbacks/{$bug->id}/resolve", ['note' => 'Fixed the menu toggle'])
+            ->assertOk()->assertJsonPath('data.resolution_note', 'Fixed the menu toggle');
+
+        $bug->refresh();
+        $this->assertNotNull($bug->resolved_at);
+        $this->assertNotNull($bug->read_at);
+
+        $this->getJson(self::ADMIN.'/feedbacks?status=open')->assertJsonPath('total', 1);
+        $this->getJson(self::ADMIN.'/feedbacks?status=resolved')->assertJsonPath('total', 1);
+        $this->getJson(self::ADMIN."/websites/{$kopi->id}/feedbacks?status=open")->assertJsonPath('total', 0);
+        $this->getJson(self::ADMIN.'/websites?sort_by=name')->assertJsonPath('data.0.open_count', 0)
+            ->assertJsonPath('data.1.open_count', 1);
+
+        $this->patchJson(self::ADMIN."/feedbacks/{$bug->id}/unresolve")->assertOk();
+        $this->assertNull($bug->refresh()->resolved_at);
+        $this->assertNull($bug->resolution_note);
+    }
+
+    public function test_fixer_token_command_writes_and_rotates_the_token()
+    {
+        $this->artisan('passport:client', ['--personal' => true, '--name' => 'PAT', '--provider' => 'users']);
+        $path = sys_get_temp_dir().'/trackify-fixer-'.uniqid().'/token';
+
+        $this->artisan('feedbacks:fixer-token', ['user' => $this->user->id, '--path' => $path])->assertSuccessful();
+        $first = trim(file_get_contents($path));
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($path)), -4));
+
+        $this->artisan('feedbacks:fixer-token', ['user' => $this->user->id, '--path' => $path])->assertSuccessful();
+        $this->assertNotSame($first, trim(file_get_contents($path)));
+        $this->assertSame(1, $this->user->tokens()->where('name', 'claude-feedback-fixer')->where('revoked', false)->count());
+
+        $this->artisan('feedbacks:fixer-token', ['user' => $this->user->id, '--revoke' => true])->assertSuccessful();
+        $this->assertSame(0, $this->user->tokens()->where('revoked', false)->count());
+        $this->artisan('feedbacks:fixer-token', ['user' => 999999])->assertFailed();
+
+        unlink($path);
+        rmdir(dirname($path));
+    }
 }
