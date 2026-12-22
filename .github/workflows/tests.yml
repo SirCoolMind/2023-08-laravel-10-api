@@ -1,8 +1,14 @@
 name: tests
 
+# Pushes to main run these from deploy.yml, before the deploy.
 on:
   push:
+    branches-ignore: [main]
   pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   phpunit:
@@ -13,7 +19,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           extensions: gd, mbstring, pdo_sqlite, sqlite3, zip
           coverage: none
 
@@ -43,7 +49,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           coverage: none
 
       - name: Install dependencies
