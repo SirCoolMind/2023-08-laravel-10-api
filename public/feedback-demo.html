@@ -56,7 +56,10 @@
   (function () {
     var params = new URLSearchParams(location.search)
     var key = params.get('key')
-    var api = (params.get('api') || location.origin).replace(/\/+$/, '')
+    // ?api= picks which server's script runs here, so only a local copy may use it.
+    // On the live site this page shares its address with the signed-in app.
+    var isLocal = /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(location.hostname)
+    var api = ((isLocal && params.get('api')) || location.origin).replace(/\/+$/, '')
     var status = document.getElementById('status')
 
     if (params.get('feedback') === 'sent') status.innerHTML = '<span class="notice">Plain HTML form: feedback sent ✔</span>'
