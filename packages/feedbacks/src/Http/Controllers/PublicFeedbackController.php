@@ -10,6 +10,16 @@ use Illuminate\Support\Facades\Validator;
 
 class PublicFeedbackController extends Controller
 {
+    public function widget()
+    {
+        return response()->file(public_path('js/trackify-feedback.js'), [
+            'Content-Type'                 => 'application/javascript; charset=utf-8',
+            'Cache-Control'                => 'public, max-age=300',
+            'Cross-Origin-Resource-Policy' => 'cross-origin',
+            'X-Content-Type-Options'       => 'nosniff',
+        ]);
+    }
+
     public function config(string $key)
     {
         $website = FeedbackWebsite::activeKey($key)->first();

@@ -55,7 +55,7 @@ class FeedbacksApiTest extends TestCase
         $this->assertSame('#FF5500', $data['settings']['color']);
         $this->assertSame('Feedback', $data['settings']['button_label']);
         $this->assertArrayNotHasKey('unknown', $data['settings']);
-        $this->assertSame(['bubble', 'inline', 'trigger', 'hosted', 'iframe', 'html-form', 'api', 'gtm'], array_column($data['embed_methods'], 'key'));
+        $this->assertSame(['bubble', 'inline', 'modal', 'trigger', 'hosted', 'iframe', 'html-form', 'api', 'gtm'], array_column($data['embed_methods'], 'key'));
         $this->assertStringContainsString($data['public_key'], $data['embed_methods'][0]['snippets'][0]['code']);
         $this->assertStringContainsString('data-color="#FF5500"', $data['embed_methods'][0]['snippets'][0]['code']);
 
@@ -280,5 +280,13 @@ class FeedbacksApiTest extends TestCase
 
         unlink($path);
         rmdir(dirname($path));
+    }
+
+    public function test_widget_file_can_be_loaded_by_cross_origin_isolated_sites(): void
+    {
+        $this->get('/api/feedbacks/v1/trackify-feedback.js')
+            ->assertOk()
+            ->assertHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+            ->assertHeader('Content-Type', 'application/javascript; charset=utf-8');
     }
 }

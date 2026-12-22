@@ -8,10 +8,9 @@ class EmbedSnippets
 {
     public static function for(FeedbackWebsite $website): array
     {
-        $base = url('/');
         $key = $website->public_key;
         $s = $website->widgetSettings();
-        $script = "{$base}/js/trackify-feedback.js";
+        $script = route('feedbacks.v1.widget');
         $endpoint = route('feedbacks.v1.public.store', $key);
         $hosted = route('feedbacks.hosted', $key);
         $site = $website->url ?: 'https://your-website.com/thank-you';
@@ -44,6 +43,13 @@ class EmbedSnippets
                 'description' => 'Shows the form inside your page, for a Contact or Feedback page.',
                 'steps'       => ['Put the <div> where the form should appear.', 'Add the script once, anywhere after it.'],
                 'snippets'    => [['label' => 'HTML', 'language' => 'html', 'code' => "<div data-trackify-feedback></div>\n\n".$scriptTag('inline')]],
+            ],
+            [
+                'key'         => 'modal',
+                'title'       => 'Your own button, popup window',
+                'description' => 'Keep your design. Your button opens the form as a popup in the middle of the page, and there is no floating button.',
+                'steps'       => ['Add data-trackify-feedback-open to any button or link.', 'Add the script once per page. For a dark popup, add data-theme="dark" to it.', 'From your own JavaScript, call TrackifyFeedback.open().'],
+                'snippets'    => [['label' => 'HTML', 'language' => 'html', 'code' => "<button type=\"button\" data-trackify-feedback-open>Feedback</button>\n\n".$scriptTag('modal')]],
             ],
             [
                 'key'         => 'trigger',

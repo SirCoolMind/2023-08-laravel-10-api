@@ -43,6 +43,9 @@ Route::group([
     Route::delete('tickets/{ticket}/feedbacks/{feedback}', [TicketController::class, 'detach'])->name('tickets.feedbacks.detach');
 });
 
+// The widget file, with the header that cross-origin isolated sites (COEP) need before they run it.
+Route::get('api/feedbacks/v1/trackify-feedback.js', [PublicFeedbackController::class, 'widget'])->name('feedbacks.v1.widget');
+
 Route::group([
     'prefix' => 'api/feedbacks/v1/public',
     'as'     => 'feedbacks.v1.public.',

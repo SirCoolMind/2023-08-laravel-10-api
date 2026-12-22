@@ -128,6 +128,16 @@
     '.send{border:0;border-radius:10px;padding:11px 14px;color:#fff;font-size:14px;font-weight:600;cursor:pointer}',
     '.send:disabled{opacity:.6;cursor:default}',
     '.error{color:#d93025;font-size:12px}',
+    // Popup window (data-mode="modal"): a native <dialog>, so focus stays inside and Esc closes it.
+    'dialog{border:0;padding:0;margin:auto;background:transparent;width:440px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);overflow:visible}',
+    'dialog::backdrop{background:rgba(8,12,20,.6)}',
+    'dialog .panel{max-height:calc(100vh - 48px);border:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}',
+    'button:focus-visible{outline:2px solid var(--tf-color);outline-offset:2px}.head button:focus-visible{outline-color:#fff}',
+    '.dark{background:#111827;color:#e2e8f0}',
+    '.dark .bubble:not(.me){background:#1e293b}',
+    '.dark input,.dark textarea{background:#0b1220;border-color:#334155;color:#e2e8f0}',
+    '.dark input::placeholder,.dark textarea::placeholder{color:#94a3b8}',
+    '.dark .error{color:#fca5a5}',
     '.foot{font-size:11px;color:#8a8796;text-align:center;padding:0 0 10px}',
   ].join('')
 
@@ -144,18 +154,18 @@
     return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] })
   }
 
-  function buildForm(key, settings, panel) {
+  function buildForm(key, settings, panel, onSent) {
     var color = settings.color
     var body = el('div', { class: 'body' })
     body.appendChild(el('div', { class: 'bubble' }, escapeHtml(settings.greeting)))
 
     var form = el('form', { novalidate: '' })
     form.innerHTML =
-      '<div class="row"><input name="name" placeholder="Name (optional)" maxlength="120" autocomplete="name">' +
-      '<input name="email" type="email" placeholder="Email' + (settings.require_email ? '' : ' (optional)') + '" maxlength="190" autocomplete="email"></div>' +
-      '<textarea name="message" placeholder="Type your feedback…" maxlength="5000" required></textarea>' +
+      '<div class="row"><input name="name" aria-label="Name (optional)" placeholder="Name (optional)" maxlength="120" autocomplete="name">' +
+      '<input name="email" type="email" aria-label="Email" placeholder="Email' + (settings.require_email ? '' : ' (optional)') + '" maxlength="190" autocomplete="email"></div>' +
+      '<textarea name="message" aria-label="Your feedback" placeholder="Type your feedback…" maxlength="5000" required></textarea>' +
       '<input class="hp" name="_hp" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-      '<div class="error" hidden></div>' +
+      '<div class="error" role="alert" hidden></div>' +
       '<button class="send" type="submit" style="background:' + color + '">Send</button>'
     body.appendChild(form)
     panel.appendChild(body)
@@ -185,10 +195,13 @@
         var mine = el('div', { class: 'bubble me', style: 'background:' + color })
         mine.textContent = message
         body.appendChild(mine)
-        body.appendChild(el('div', { class: 'bubble' }, escapeHtml(settings.success_message)))
+        body.appendChild(el('div', { class: 'bubble', role: 'status' }, escapeHtml(settings.success_message)))
+        if (onSent) onSent()
       }).catch(function (err) {
         var first = err.fields && Object.keys(err.fields)[0]
-        errorBox.textContent = first ? err.fields[first][0] : err.message
+        // fetch() rejects with a TypeError when the server can't be reached at all.
+        errorBox.textContent = first ? err.fields[first][0]
+          : err instanceof TypeError ? 'Could not reach the server. Your message is still here, please try again.' : err.message
         errorBox.hidden = false
         button.disabled = false
         button.textContent = 'Send'
@@ -201,10 +214,64 @@
   function mountShadow(host) {
     var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host
     root.appendChild(el('style', {}, STYLES))
+    // Typing in the form must not trigger the page's own shortcuts or paste handlers.
+    ;['keydown', 'keypress', 'keyup', 'paste'].forEach(function (type) {
+      host.addEventListener(type, function (ev) { ev.stopPropagation() })
+    })
     return root
   }
 
   var bubbles = []
+  var openWhenReady = false
+
+  function createHead(settings) {
+    var head = el('div', { class: 'head', style: 'background:' + settings.color })
+    head.innerHTML = '<h2>' + escapeHtml(settings.title) + '</h2><button class="close" type="button" aria-label="Close">×</button>'
+    return head
+  }
+
+  // Builds the form on first open, and again on the first open after a message was sent.
+  function formKeeper(key, settings, panel) {
+    var state = ''
+    return function () {
+      if (state === 'ready') return
+      var old = panel.querySelector('.body')
+      if (old) old.remove()
+      state = 'ready'
+      buildForm(key, settings, panel, function () { state = 'sent' })
+    }
+  }
+
+  function createModal(key, settings) {
+    var host = el('div', { 'data-trackify-feedback-widget': '' })
+    document.body.appendChild(host)
+    var root = mountShadow(host)
+    var dialog = el('dialog', { 'aria-label': settings.title })
+    var panel = el('div', { class: 'panel inline' + (data.theme === 'dark' ? ' dark' : '') })
+    panel.style.setProperty('--tf-color', settings.color)
+    var head = createHead(settings)
+    panel.appendChild(head)
+    dialog.appendChild(panel)
+    root.appendChild(dialog)
+    var ensureForm = formKeeper(key, settings, panel)
+
+    function open() {
+      if (dialog.open) return
+      ensureForm()
+      dialog.showModal()
+      var ta = panel.querySelector('textarea')
+      if (ta) ta.focus()
+    }
+    function close() { dialog.close() }
+
+    head.querySelector('.close').addEventListener('click', close)
+    // Only a press that starts on the backdrop closes, so selecting text and letting go outside doesn't.
+    dialog.addEventListener('mousedown', function (ev) { if (ev.target === dialog) { ev.preventDefault(); close() } })
+
+    var api = { key: key, open: open, close: close }
+    bubbles.push(api)
+    return api
+  }
 
   function createBubble(key, settings, withLauncher) {
     var host = el('div', { 'data-trackify-feedback-widget': '' })
@@ -214,13 +281,12 @@
 
     var panel = el('div', { class: 'panel ' + side, role: 'dialog', 'aria-label': settings.title })
     panel.style.setProperty('--tf-color', settings.color)
-    var head = el('div', { class: 'head', style: 'background:' + settings.color })
-    head.innerHTML = '<h2>' + escapeHtml(settings.title) + '</h2><button class="close" aria-label="Close">×</button>'
+    var head = createHead(settings)
     panel.appendChild(head)
 
-    var formBuilt = false
+    var ensureForm = formKeeper(key, settings, panel)
     function open() {
-      if (!formBuilt) { buildForm(key, settings, panel); formBuilt = true }
+      ensureForm()
       panel.classList.add('open')
       var ta = panel.querySelector('textarea')
       if (ta) setTimeout(function () { ta.focus() }, 50)
@@ -271,7 +337,8 @@
     if (!defaultKey || mode === 'inline') return
 
     resolve(defaultKey).then(function (settings) {
-      var bubble = createBubble(defaultKey, settings, mode !== 'trigger')
+      var bubble = mode === 'modal' ? createModal(defaultKey, settings) : createBubble(defaultKey, settings, mode !== 'trigger')
+      if (openWhenReady) bubble.open()
       document.addEventListener('click', function (ev) {
         var trigger = ev.target.closest && ev.target.closest('[data-trackify-feedback-open]')
         if (trigger) { ev.preventDefault(); bubble.open() }
@@ -281,8 +348,9 @@
 
   window.TrackifyFeedback = {
     loaded: true,
-    open: function () { bubbles[0] && bubbles[0].open() },
-    close: function () { bubbles[0] && bubbles[0].close() },
+    // Safe to call right after the script loads: it opens as soon as the settings have arrived.
+    open: function () { bubbles[0] ? bubbles[0].open() : (openWhenReady = true) },
+    close: function () { openWhenReady = false; bubbles[0] && bubbles[0].close() },
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init)

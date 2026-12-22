@@ -133,3 +133,13 @@ A: `feedback_ticket_projects` has a row per project it changes: branch, tested c
 A: `ready` needs a branch, commit and passing tests for every project. Confirm deploy sends the commits the owner saw (`commits: {row id: sha}`) and is refused if any differs. A new branch, commit or test result withdraws the confirmation. `deployed` is accepted per project, only for the confirmed commit and only in deploy order. The ticket becomes `deployed` with the last one, and can't be closed or cancelled while only some are deployed. There is no automatic rollback. For mobile, deployed means submitted, and closing also needs `released`.
 
 **Endpoints** (admin): `websites/{id}/projects` (list, create, update, delete), `GET|PUT project-folders`, `PUT tickets/{id}/projects`, `PATCH tickets/{id}/projects/{row}`, `POST tickets/{id}/projects/{row}/deployed|released`.
+
+## Popup window for a site's own button
+
+**Q: How does a site use its own button with a popup instead of the floating bubble?**
+A: `data-mode="modal"`: no launcher, and `[data-trackify-feedback-open]` or `TrackifyFeedback.open()` opens a centred `<dialog>`. `data-theme="dark"` gives a dark form. `open()` can be called right after the script loads.
+
+**Q: Why is the widget served from `api/feedbacks/v1/trackify-feedback.js` as well as `js/`?**
+A: Sites with `Cross-Origin-Embedder-Policy: require-corp` (PureCut, for multi-threaded WASM) block scripts without a `Cross-Origin-Resource-Policy` header. The route adds it. Old snippets that point at `js/trackify-feedback.js` keep working elsewhere.
+
+The widget also stops key and paste events from reaching the host page, so typing never triggers the page's shortcuts.
