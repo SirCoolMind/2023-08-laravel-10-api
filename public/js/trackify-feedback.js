@@ -130,14 +130,25 @@
     '.error{color:#d93025;font-size:12px}',
     // Popup window (data-mode="modal"): a native <dialog>, so focus stays inside and Esc closes it.
     'dialog{border:0;padding:0;margin:auto;background:transparent;width:440px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);overflow:visible}',
-    'dialog::backdrop{background:rgba(8,12,20,.6)}',
+    'dialog::backdrop{background:rgba(15,23,42,.85);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}',
     'dialog .panel{max-height:calc(100vh - 48px);border:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}',
     'button:focus-visible{outline:2px solid var(--tf-color);outline-offset:2px}.head button:focus-visible{outline-color:#fff}',
-    '.dark{background:#111827;color:#e2e8f0}',
-    '.dark .bubble:not(.me){background:#1e293b}',
-    '.dark input,.dark textarea{background:#0b1220;border-color:#334155;color:#e2e8f0}',
+    // Dark theme: a quiet slate card. The site's colour is only an accent (icon, focus, Send, own message).
+    '.dark{background:#1e293b;color:#e2e8f0;border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 25px 50px -12px rgba(0,0,0,.5)!important}',
+    '.dark .head{background:transparent!important;padding:16px 22px;border-bottom:1px solid rgba(255,255,255,.08)}',
+    '.dark .head h2{display:flex;align-items:center;gap:8px}',
+    '.dark .head h2 svg{width:18px;height:18px;fill:none;stroke:var(--tf-color);stroke:color-mix(in srgb,var(--tf-color) 75%,#fff);stroke-width:2;stroke-linejoin:round}',
+    '.dark .close{color:#94a3b8;opacity:1}.dark .close:hover{color:#fff}',
+    '.dark .body{padding:20px 22px;gap:14px}',
+    '.dark .bubble{max-width:100%;padding:0;background:transparent;border-radius:0;color:#94a3b8;font-size:13px;line-height:1.5}',
+    '.dark .bubble.me{max-width:90%;padding:10px 14px;border-radius:10px;color:#e2e8f0;background:rgba(15,23,42,.6)!important;border:1px solid var(--tf-color)}',
+    '.dark form{gap:10px}.dark .row{gap:10px}',
+    '.dark input,.dark textarea{background:#0f172a;border-color:rgba(255,255,255,.2);border-radius:8px;color:#fff;font-size:13.5px}',
     '.dark input::placeholder,.dark textarea::placeholder{color:#94a3b8}',
+    '.dark input:focus,.dark textarea:focus{border-color:var(--tf-color);border-color:color-mix(in srgb,var(--tf-color) 75%,#fff)}',
+    '.dark .send{align-self:flex-end;padding:8px 18px;border-radius:8px;font-size:13.5px;transition:filter .2s}.dark .send:hover:not(:disabled){filter:brightness(.88)}',
     '.dark .error{color:#fca5a5}',
+    '@media (max-width:767px){.dark input,.dark textarea{font-size:16px}.dark .send{align-self:stretch;padding:11px}}',
     '.foot{font-size:11px;color:#8a8796;text-align:center;padding:0 0 10px}',
   ].join('')
 
@@ -250,6 +261,7 @@
     var panel = el('div', { class: 'panel inline' + (data.theme === 'dark' ? ' dark' : '') })
     panel.style.setProperty('--tf-color', settings.color)
     var head = createHead(settings)
+    if (data.theme === 'dark') head.querySelector('h2').insertAdjacentHTML('afterbegin', ICON)
     panel.appendChild(head)
     dialog.appendChild(panel)
     root.appendChild(dialog)
