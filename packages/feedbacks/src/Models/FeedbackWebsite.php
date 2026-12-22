@@ -52,6 +52,12 @@ class FeedbackWebsite extends Model
         return $this->hasMany(Feedback::class, 'website_id');
     }
 
+    /** The code projects behind this system, in deploy order. */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(FeedbackProject::class, 'website_id')->orderBy('deploy_order')->orderBy('id');
+    }
+
     public function scopeActiveKey(Builder $query, string $key): Builder
     {
         return $query->where('public_key', $key)->where('is_active', true);

@@ -37,6 +37,7 @@
     var nav = navigator
     var conn = nav.connection || {}
     return {
+      app: 'web',
       page_url: location.href,
       page_title: document.title,
       referrer: document.referrer || null,

@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 class VisitorIdentifier
 {
     private const CLIENT_FIELDS = [
+        'app'             => 'string', // which app sent it, e.g. web or mobile
         'page_url'        => 'string',
         'page_title'      => 'string',
         'referrer'        => 'string',

@@ -1,8 +1,10 @@
 <?php
 
 use HafizRuslan\Feedbacks\Http\Controllers\FeedbackController;
+use HafizRuslan\Feedbacks\Http\Controllers\ProjectController;
 use HafizRuslan\Feedbacks\Http\Controllers\PublicFeedbackController;
 use HafizRuslan\Feedbacks\Http\Controllers\TicketController;
+use HafizRuslan\Feedbacks\Http\Controllers\TicketProjectController;
 use HafizRuslan\Feedbacks\Http\Controllers\WebsiteController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,7 +26,15 @@ Route::group([
     Route::patch('feedbacks/{feedback}/unread', [FeedbackController::class, 'markUnread'])->name('feedbacks.unread');
     Route::delete('feedbacks/{feedback}', [FeedbackController::class, 'destroy'])->name('feedbacks.destroy');
 
+    Route::apiResource('websites.projects', ProjectController::class)->except('show');
+    Route::get('project-folders', [ProjectController::class, 'folders'])->name('project-folders.index');
+    Route::put('project-folders', [ProjectController::class, 'syncFolders'])->name('project-folders.sync');
+
     Route::apiResource('tickets', TicketController::class);
+    Route::put('tickets/{ticket}/projects', [TicketProjectController::class, 'sync'])->name('tickets.projects.sync');
+    Route::patch('tickets/{ticket}/projects/{row}', [TicketProjectController::class, 'update'])->name('tickets.projects.update');
+    Route::post('tickets/{ticket}/projects/{row}/deployed', [TicketProjectController::class, 'deployed'])->name('tickets.projects.deployed');
+    Route::post('tickets/{ticket}/projects/{row}/released', [TicketProjectController::class, 'released'])->name('tickets.projects.released');
     Route::post('tickets/{ticket}/stage', [TicketController::class, 'stage'])->name('tickets.stage');
     Route::post('tickets/{ticket}/confirm-deploy', [TicketController::class, 'confirmDeploy'])->name('tickets.confirm-deploy');
     Route::post('tickets/{ticket}/revoke-deploy', [TicketController::class, 'revokeDeploy'])->name('tickets.revoke-deploy');

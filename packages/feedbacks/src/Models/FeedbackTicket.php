@@ -63,6 +63,33 @@ class FeedbackTicket extends Model
         return $this->hasMany(FeedbackTicketEvent::class, 'ticket_id');
     }
 
+    /** In deploy order. */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(FeedbackTicketProject::class, 'ticket_id')->orderBy('deploy_order')->orderBy('id');
+    }
+
+    public function withdrawConfirmation(string $actor): void
+    {
+        if (!$this->deploy_confirmed_at) {
+            return;
+        }
+
+        $this->update(['deploy_confirmed_at' => null]);
+        $this->projects()->update(['confirmed_sha' => null]);
+        $this->log($actor, 'deploy_revoked');
+    }
+
+    public function present(): array
+    {
+        $this->load(['website:id,name,url', 'website.projects', 'projects', 'feedbacks', 'events' => fn ($q) => $q->orderBy('id')]);
+
+        return [
+            ...$this->toArray(),
+            'next_stages' => self::TRANSITIONS[$this->stage] ?? [],
+        ];
+    }
+
     public function isOpen(): bool
     {
         return in_array($this->stage, self::OPEN_STAGES, true);

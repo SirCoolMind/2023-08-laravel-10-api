@@ -117,3 +117,19 @@ A: Admin, owner only:
 
 **Q: Frontend?**
 A: Feedbacks → **Tickets**. The board has a column per open stage, plus an "All tickets" list. The ticket page has a stage stepper, a section per step (analysis, possible fix and branch, test result and notes, deploy with Confirm deploy), move buttons that explain why a move is blocked, the linked feedback, and the timeline with notes. The website inbox has a Status column and filter, "Turn into a ticket" for one item or several selected, Resolve, Dismiss and Reopen.
+
+## Systems with several projects
+
+**Q: Many systems are a backend, a frontend and a mobile app in separate repos. Register each one as a website?**
+A: No. One registered system (a `feedback_websites` row, called System in the SPA) keeps one inbox and one public key. Its code lives in `feedback_projects`: `name`, `type` (backend, frontend, mobile, other), `folder`, optional `subfolder` for monorepos, `stack`, `deploy_order`. Existing websites keep working and simply have no projects yet.
+
+**Q: How does the SPA know the local folders?**
+A: The helper's `scan` sends folder names and detected types to `PUT project-folders`, which fills the picker (`feedback_local_folders`). Full paths and the test and deploy commands stay on the owner's machine, so access to Trackify is not enough to change what runs there. Folder names are validated here, and the helper checks again that the folder is really inside the projects folder.
+
+**Q: What does a ticket track?**
+A: `feedback_ticket_projects` has a row per project it changes: branch, tested commit, test result, confirmed commit, `deployed_at`, `released_at`. Name, type and folder are copied from the project, so a later edit can't redirect a confirmed deploy. Projects are chosen in `analyze` or `fix`. Tickets in a system without projects still use the ticket's own branch and test result.
+
+**Q: What changed in the deploy gate?**
+A: `ready` needs a branch, commit and passing tests for every project. Confirm deploy sends the commits the owner saw (`commits: {row id: sha}`) and is refused if any differs. A new branch, commit or test result withdraws the confirmation. `deployed` is accepted per project, only for the confirmed commit and only in deploy order. The ticket becomes `deployed` with the last one, and can't be closed or cancelled while only some are deployed. There is no automatic rollback. For mobile, deployed means submitted, and closing also needs `released`.
+
+**Endpoints** (admin): `websites/{id}/projects` (list, create, update, delete), `GET|PUT project-folders`, `PUT tickets/{id}/projects`, `PATCH tickets/{id}/projects/{row}`, `POST tickets/{id}/projects/{row}/deployed|released`.
