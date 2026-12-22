@@ -1,0 +1,84 @@
+# Tests, then deploys the API to https://trackify.hafizr.com on every push to main.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    needs: tests
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP: /var/www/trackify.hafizr.com/api
+      SITE: https://trackify.hafizr.com
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up SSH
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test -n "$KEY" && test -n "$KNOWN_HOSTS" || { echo "A DEPLOY_* secret is missing" >&2; exit 1; }
+          umask 077; mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  BatchMode yes\n  ConnectTimeout 20\n  ServerAliveInterval 30\n' "$HOST" > ~/.ssh/config
+
+      - name: Check the server
+        run: ssh server "bash -s -- preflight $APP" < .github/deploy/remote.sh
+
+      - name: Save the current version and back up the database
+        run: ssh server "bash -s -- save $APP" < .github/deploy/remote.sh
+
+      - name: Maintenance mode
+        id: down
+        run: ssh server "bash -s -- down $APP" < .github/deploy/remote.sh
+
+      # git archive leaves out untracked files and anything marked export-ignore.
+      - name: Upload the code
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/release"
+          git archive HEAD | tar x -C "$RUNNER_TEMP/release"
+          rsync -rlpcz --chmod=D2755,F644 --delete \
+            --exclude='/.env*' --exclude=/vendor --exclude=/storage --exclude=/bootstrap/cache \
+            --exclude=/.github --exclude=/docs --exclude=/tests --exclude=/graphify-out --exclude='*.postman*' \
+            --exclude='/ERD Tracker App.erd' --exclude=/_ide_helper.php \
+            "$RUNNER_TEMP/release/" "server:$APP/"
+
+      - name: Install, migrate and go live
+        run: ssh server "bash -s -- finish $APP" < .github/deploy/remote.sh
+
+      - name: Check the live API
+        run: |
+          set -euo pipefail
+          # A signed-out request must be refused with 401: PHP, routing and login checks all work.
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -m 15 -w '%{http_code}' -H 'Accept: application/json' "$SITE/api/user" || true)
+            echo "GET /api/user -> $code"
+            test "$code" = 401 && exit 0
+            sleep 3
+          done
+          exit 1
+
+      - name: Roll back
+        if: failure() && steps.down.conclusion != 'skipped'
+        run: ssh server "bash -s -- rollback $APP" < .github/deploy/remote.sh

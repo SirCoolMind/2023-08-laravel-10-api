@@ -1,11 +1,192 @@
 {
 	"info": {
-		"_postman_id": "2bc45dce-151a-401f-affa-5673a723d156",
+		"_postman_id": "ea58e54e-471b-4b1e-a19c-9337bece5e2a",
 		"name": "laravel-10-api",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "16714455"
 	},
 	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Register",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "name",
+									"value": "Hafiz Ruslan 2",
+									"type": "text"
+								},
+								{
+									"key": "email",
+									"value": "hafizruslan2@getnada.com",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "Test1234!",
+									"type": "text"
+								},
+								{
+									"key": "password_confirmation",
+									"value": "Test1234!",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{api_base_url}}/register",
+							"host": [
+								"{{api_base_url}}"
+							],
+							"path": [
+								"register"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"// Parse the JSON response body\r",
+									"var jsonData = pm.response.json();\r",
+									"\r",
+									"// Set the access_token in the environment variable if it exists\r",
+									"if (jsonData.data.token) {\r",
+									"    pm.environment.set(\"SANCTUM_TOKEN\", jsonData.data.token);\r",
+									"}"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "{{admin_username}}",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "{{admin_password}}",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{api_base_url}}/login",
+							"host": [
+								"{{api_base_url}}"
+							],
+							"path": [
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Logout",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{api_base_url}}/logout?",
+							"host": [
+								"{{api_base_url}}"
+							],
+							"path": [
+								"logout"
+							],
+							"query": [
+								{
+									"key": "",
+									"value": null
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "User",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/vnd.api+json",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{api_base_url}}/user",
+							"host": [
+								"{{api_base_url}}"
+							],
+							"path": [
+								"user"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
 		{
 			"name": "Tasks",
 			"item": [
@@ -196,141 +377,10 @@
 			]
 		},
 		{
-			"name": "Authentication",
+			"name": "Lookup",
 			"item": [
 				{
-					"name": "Login",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Accept",
-								"value": "application/vnd.api+json",
-								"type": "text"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/vnd.api+json",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "formdata",
-							"formdata": [
-								{
-									"key": "email",
-									"value": "hafizruslan2@getnada.com",
-									"type": "text"
-								},
-								{
-									"key": "password",
-									"value": "Test1234!",
-									"type": "text"
-								}
-							]
-						},
-						"url": {
-							"raw": "{{api_base_url}}/login",
-							"host": [
-								"{{api_base_url}}"
-							],
-							"path": [
-								"login"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Register",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Accept",
-								"value": "application/vnd.api+json",
-								"type": "text"
-							},
-							{
-								"warning": "This is a duplicate header and will be overridden by the Content-Type header generated by Postman.",
-								"key": "Content-Type",
-								"value": "application/vnd.api+json",
-								"type": "text"
-							}
-						],
-						"body": {
-							"mode": "formdata",
-							"formdata": [
-								{
-									"key": "name",
-									"value": "Hafiz Ruslan 2",
-									"type": "text"
-								},
-								{
-									"key": "email",
-									"value": "hafizruslan2@getnada.com",
-									"type": "text"
-								},
-								{
-									"key": "password",
-									"value": "Test1234!",
-									"type": "text"
-								},
-								{
-									"key": "password_confirmation",
-									"value": "Test1234!",
-									"type": "text"
-								}
-							]
-						},
-						"url": {
-							"raw": "{{api_base_url}}/register",
-							"host": [
-								"{{api_base_url}}"
-							],
-							"path": [
-								"register"
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "Logout",
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Accept",
-								"value": "application/vnd.api+json",
-								"type": "text"
-							},
-							{
-								"key": "Content-Type",
-								"value": "application/vnd.api+json",
-								"type": "text"
-							}
-						],
-						"url": {
-							"raw": "{{api_base_url}}/logout?",
-							"host": [
-								"{{api_base_url}}"
-							],
-							"path": [
-								"logout"
-							],
-							"query": [
-								{
-									"key": "",
-									"value": null
-								}
-							]
-						}
-					},
-					"response": []
-				},
-				{
-					"name": "User",
+					"name": "Permission Based On Module",
 					"request": {
 						"method": "GET",
 						"header": [
@@ -346,16 +396,1649 @@
 							}
 						],
 						"url": {
-							"raw": "{{api_base_url}}/user",
+							"raw": "{{domain}}/api/lookup/permission-based-on-module",
 							"host": [
-								"{{api_base_url}}"
+								"{{domain}}"
 							],
 							"path": [
-								"user"
+								"api",
+								"lookup",
+								"permission-based-on-module"
 							]
 						}
 					},
 					"response": []
+				}
+			]
+		},
+		{
+			"name": "Money Tracker",
+			"item": [
+				{
+					"name": "Transaction Types",
+					"item": [
+						{
+							"name": "Retrieve Listing TransactionType Listing",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/v1/transaction-types",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transaction-types"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve a TransactionType",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/v1/transaction-types/11",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transaction-types",
+										"11"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store TransactionType",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "name",
+											"value": "Transport",
+											"type": "text"
+										},
+										{
+											"key": "description",
+											"value": "Oil, maintenance, parking",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/v1/transaction-types",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transaction-types"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update TransactionType",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "name",
+											"value": "Transport 2",
+											"type": "text"
+										},
+										{
+											"key": "description",
+											"value": "Oil, maintenance, parking 2",
+											"type": "text"
+										},
+										{
+											"key": "_method",
+											"value": "PUT",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/v1/transaction-types/9",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transaction-types",
+										"9"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete a transaction type",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/v1/transaction-types/9",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transaction-types",
+										"9"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Transactions",
+					"item": [
+						{
+							"name": "Retrieve Listing Transaction Listing",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/v1/transactions",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transactions"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve a Transaction",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/v1/transactions/1",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transactions",
+										"1"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store Transaction",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "transaction_type_id",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "spent_money",
+											"value": "10.301",
+											"type": "text"
+										},
+										{
+											"key": "spent_date",
+											"value": "01/27/2024 10:00 AM",
+											"type": "text"
+										},
+										{
+											"key": "remarks",
+											"value": "Test",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/v1/transactions",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transactions"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Transaction",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "transaction_type_id",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "spent_money",
+											"value": "10.301",
+											"type": "text"
+										},
+										{
+											"key": "spent_date",
+											"value": "01/27/2024 10:00 AM",
+											"type": "text"
+										},
+										{
+											"key": "remarks",
+											"value": "Test",
+											"type": "text"
+										},
+										{
+											"key": "_method",
+											"value": "PATCH",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/v1/transactions/6",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transactions",
+										"6"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete a transaction",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/v1/transactions/6",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"v1",
+										"transactions",
+										"6"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "KPOP Collection",
+			"item": [
+				{
+					"name": "Version",
+					"item": [
+						{
+							"name": "Retrieve Versions",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era-version",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era-version"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve a Version",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era-version/3",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era-version",
+										"3"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store Version",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"name\": \"Album Poster\",\r\n    \"kpop_era_id\": 2\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era-version",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era-version"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Version Name",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"name\": \"DramaUpdated\"\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era-version/1",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era-version",
+										"1"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete a Version",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era-version/2",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era-version",
+										"2"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Era",
+					"item": [
+						{
+							"name": "Retrieve Eras",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve an Era",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era/2",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era",
+										"2"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store Era",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"name\": \"Era Two\"\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Era",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"name\": \"DramaUpdated\"\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era/2",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era",
+										"2"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete Era",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-era/1",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-era",
+										"1"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Item",
+					"item": [
+						{
+							"name": "Retrieve Items",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-item",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-item"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve an Item",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-item/10",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-item",
+										"10"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store Item",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "artist_name",
+											"value": "Winter",
+											"type": "text"
+										},
+										{
+											"key": "era_name",
+											"value": "Girls",
+											"description": "not used anymore",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "version_name",
+											"value": "US Exclusive Photobook",
+											"description": "not used anymore",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "kpop_era_id",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "kpop_era_version_id",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "comment",
+											"value": "test",
+											"type": "text"
+										},
+										{
+											"key": "bought_price",
+											"value": "10",
+											"type": "text"
+										},
+										{
+											"key": "bought_place",
+											"value": "twitter",
+											"type": "text"
+										},
+										{
+											"key": "bought_comment",
+											"value": "can't believe so cheap price",
+											"type": "text"
+										},
+										{
+											"key": "photocard_image",
+											"type": "file",
+											"src": "/C:/Users/hafiz/OneDrive/Pictures/Screenshots/Screenshot 2024-09-08 200018.png"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-item",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-item"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Item",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "artist_name",
+											"value": "Winter",
+											"type": "text"
+										},
+										{
+											"key": "era_name",
+											"value": "Girls",
+											"description": "not used anymore",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "version_name",
+											"value": "US Exclusive Photobook",
+											"description": "not used anymore",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "kpop_era_id",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "kpop_era_version_id",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "comment",
+											"value": "test update",
+											"type": "text"
+										},
+										{
+											"key": "bought_price",
+											"value": "10",
+											"type": "text"
+										},
+										{
+											"key": "bought_place",
+											"value": "twitter",
+											"type": "text"
+										},
+										{
+											"key": "bought_comment",
+											"value": "can't believe so cheap price",
+											"type": "text"
+										},
+										{
+											"key": "_method",
+											"value": "PUT",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-item/1",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-item",
+										"1"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete Item",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/admin/kpop-item/2",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"admin",
+										"kpop-item",
+										"2"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "PC Image URL",
+							"request": {
+								"auth": {
+									"type": "noauth"
+								},
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/files/download/3?expires=1727038877&signature=d500adb762428eb2f4dbe6b5ee1e1da832065e57744e4ccc58cb1cbc25f414b7",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"files",
+										"download",
+										"3"
+									],
+									"query": [
+										{
+											"key": "expires",
+											"value": "1727038877"
+										},
+										{
+											"key": "signature",
+											"value": "d500adb762428eb2f4dbe6b5ee1e1da832065e57744e4ccc58cb1cbc25f414b7"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Lookup",
+					"item": [
+						{
+							"name": "Kpop Eras",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/lookup/kpop-eras",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"lookup",
+										"kpop-eras"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Kpop Versions",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/kpop/v1/lookup/kpop-versions?kpop_era_id=1",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"kpop",
+										"v1",
+										"lookup",
+										"kpop-versions"
+									],
+									"query": [
+										{
+											"key": "kpop_era_id",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Finance",
+			"item": [
+				{
+					"name": "Money Categories",
+					"item": [
+						{
+							"name": "Retrieve Categories",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/admin/money-category",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"admin",
+										"money-category"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve a Category",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/admin/money-category/7",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"admin",
+										"money-category",
+										"7"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store Category and Sub",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"name\": \"Utilities\",\r\n    \"description\": \"Bill related\",\r\n    \"items\": [\r\n        {\r\n            \"id\": null,\r\n            \"name\": \"Monthly Bills\",\r\n            \"description\": \"Monthly billssss\"\r\n        },\r\n        {\r\n            \"id\": null,\r\n            \"name\": \"Electric Rent\",\r\n            \"description\": \"For rent room\"\r\n        },\r\n        {\r\n            \"id\": null,\r\n            \"name\": \"Electric Home\",\r\n            \"description\": \"For family home\"\r\n        }\r\n    ]\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/admin/money-category",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"admin",
+										"money-category"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Category and Sub",
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\r\n    \"name\": \"Utilities\",\r\n    \"description\": \"Bill related\",\r\n    \"items\": [\r\n        {\r\n            \"id\": 7,\r\n            \"name\": \"Monthly Bills\",\r\n            \"description\": \"Monthly billssss\"\r\n        },\r\n        {\r\n            \"id\": 8,\r\n            \"name\": \"Electric Rent\",\r\n            \"description\": \"For rent room\"\r\n        },\r\n        {\r\n            \"id\": 9,\r\n            \"name\": \"Electric Home\",\r\n            \"description\": \"For family home\"\r\n        }\r\n    ]\r\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/admin/money-category/7",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"admin",
+										"money-category",
+										"7"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete a Category",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/admin/money-category/6",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"admin",
+										"money-category",
+										"6"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Transaction",
+					"item": [
+						{
+							"name": "Retrieve all Transactions",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/transaction",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"transaction"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Retrieve a Transaction",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/transaction/2",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"transaction",
+										"2"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Store Transaction",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "amount",
+											"value": "20.10",
+											"type": "text"
+										},
+										{
+											"key": "transaction_date",
+											"value": "2024-11-06T00:00:00+08:00",
+											"type": "text"
+										},
+										{
+											"key": "description",
+											"value": "test test postman",
+											"type": "text"
+										},
+										{
+											"key": "category",
+											"value": "FAMILY",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "sub_category",
+											"value": "FamilySub",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "money_category[id]",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "money_subcategory[id]",
+											"value": "1",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/transaction",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"transaction"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Transaction",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "amount",
+											"value": "20.10",
+											"type": "text"
+										},
+										{
+											"key": "transaction_date",
+											"value": "2024-11-06T00:00:00+08:00",
+											"type": "text"
+										},
+										{
+											"key": "description",
+											"value": "test test postman",
+											"type": "text"
+										},
+										{
+											"key": "category",
+											"value": "FAMILY",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "sub_category",
+											"value": "FamilySub",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "money_category[id]",
+											"value": "2",
+											"type": "text"
+										},
+										{
+											"key": "money_subcategory[id]",
+											"value": "1",
+											"type": "text"
+										},
+										{
+											"key": "_method",
+											"value": "PUT",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/transaction/2",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"transaction",
+										"2"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Delete Transaction",
+							"request": {
+								"method": "DELETE",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/transaction/1",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"transaction",
+										"1"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Lookup",
+					"item": [
+						{
+							"name": "Clear Categories Cache",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/lookup/clear-categories-cache",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"lookup",
+										"clear-categories-cache"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Get Categories Enum",
+							"request": {
+								"auth": {
+									"type": "noauth"
+								},
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/lookup/get-categories-enum",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"lookup",
+										"get-categories-enum"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Get Sub Categories Enum",
+							"request": {
+								"auth": {
+									"type": "noauth"
+								},
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/lookup/get-sub-categories-enum?category=UTILITIES",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"lookup",
+										"get-sub-categories-enum"
+									],
+									"query": [
+										{
+											"key": "category",
+											"value": "UTILITIES"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Get Categories",
+							"request": {
+								"auth": {
+									"type": "noauth"
+								},
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/lookup/get-categories",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"lookup",
+										"get-categories"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Get Sub Categories",
+							"request": {
+								"auth": {
+									"type": "noauth"
+								},
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/vnd.api+json",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{domain}}/api/finance/v1/lookup/get-sub-categories?money_category_id=7",
+									"host": [
+										"{{domain}}"
+									],
+									"path": [
+										"api",
+										"finance",
+										"v1",
+										"lookup",
+										"get-sub-categories"
+									],
+									"query": [
+										{
+											"key": "money_category_id",
+											"value": "7"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
 				}
 			]
 		}
@@ -388,23 +2071,6 @@
 					""
 				]
 			}
-		}
-	],
-	"variable": [
-		{
-			"key": "domain",
-			"value": "http://laravel-10-api.test",
-			"type": "string"
-		},
-		{
-			"key": "api_base_url",
-			"value": "http://laravel-10-api.test/api",
-			"type": "string"
-		},
-		{
-			"key": "SANCTUM_TOKEN",
-			"value": "3|laravel_sanctum_P1deSZ22HtN9A87BvejfpWWYhQ0B47OIJlhO63Va94ab490d",
-			"type": "string"
 		}
 	]
 }

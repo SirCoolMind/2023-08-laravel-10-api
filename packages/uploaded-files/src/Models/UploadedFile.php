@@ -1,0 +1,242 @@
+<?php
+
+namespace HafizRuslan\UploadedFiles\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
+use Intervention\Image\Encoders\JpegEncoder;
+use Intervention\Image\Encoders\PngEncoder;
+use Intervention\Image\Encoders\WebpEncoder;
+use Intervention\Image\Laravel\Facades\Image;
+
+class UploadedFile extends Model
+{
+    use SoftDeletes;
+
+    const FILE_SIZE_LIMIT = '5242880'; // 5MB
+
+    protected $fillable = [
+        'filename',
+        'original_filename',
+        'safe_filename',
+        'type',
+        'path',
+        'size',
+        'extension',
+    ];
+
+    public function source()
+    {
+        return $this->morphTo();
+    }
+
+    public function retrievePath()
+    {
+        // Generate a signed URL valid for 1 hour (3600 seconds)
+        return \URL::signedRoute('files.download', ['id' => $this->id, 'filename' => $this->safe_filename], now()->addHour());
+    }
+
+    public static function store(?Model $model = null, ?string $type = null, \Illuminate\Http\UploadedFile|array|null $files = null, ?array $resizeTarget = null, int $imageQualityCompress = 75)
+    {
+        if (!$files || !$model) {
+            \Log::error('UploadedFile::store() || Files or model is missing');
+
+            return;
+        }
+
+        $resizeTarget = self::validateResizeTarget($resizeTarget);
+        $files = is_array($files) ? $files : [$files];
+        foreach ($files as $file) {
+            // Resize if not null and it is image file
+            if ($resizeTarget && \Str::startsWith($file->getMimeType(), 'image/')) {
+                $file = self::resizeImage($file, $resizeTarget[0], $resizeTarget[1], $imageQualityCompress);
+            }
+
+            self::handleFileUpload($model, $type, $file, $imageQualityCompress);
+
+            // Clean up temp file
+            if (!is_null($resizeTarget) && file_exists($file->getPathname())) {
+                @unlink($file->getPathname());
+            }
+        }
+    }
+
+    public static function syncFiles(Collection $uploadedFiles, ?array $existingFiles = null): void
+    {
+        if (empty($existingFiles)) {
+            foreach ($uploadedFiles as $uploadedFile) {
+                \Storage::disk('public')->delete($uploadedFile->path);
+                $uploadedFile->delete();
+            }
+
+            return;
+        }
+
+        $existingFiles = collect($existingFiles)->filter(function ($image) {
+            // Multipart forms send "true"/"false" strings, JSON clients send booleans.
+            return filter_var($image['is_available'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        });
+
+        foreach ($uploadedFiles as $uploadedFile) {
+            $match = $existingFiles->first(function ($image) use ($uploadedFile) {
+                return $image['id'] == $uploadedFile->id &&
+                       $image['filename'] === $uploadedFile->original_filename;
+            });
+
+            if (!$match) {
+                self::deleteFile($uploadedFile);
+            }
+        }
+    }
+
+    public static function deleteFile($uploadedFile)
+    {
+        if (!$uploadedFile || !isset($uploadedFile->path)) {
+            \Log::warning('FileHelper::deleteFile() called with invalid file model.');
+
+            throw new \Exception('called with invalid file model');
+        }
+
+        try {
+            \Storage::disk('public')->delete($uploadedFile->path);
+            $uploadedFile->delete();
+        } catch (\Throwable $e) {
+            \Log::error('FileHelper::deleteFile() error: '.$e->getMessage());
+
+            throw new \Exception($e->getMessage());
+        }
+    }
+
+    private static function handleFileUpload($model = null, $type = null, $file = null, $imageQualityCompress = 75)
+    {
+        if (!$file) {
+            \Log::error('UploadedFile::handleFileUpload() || File is missing');
+
+            throw new \Exception('File is missing');
+        }
+
+        if ($file->getSize() >= self::FILE_SIZE_LIMIT) {
+            \Log::error('UploadedFile::handleFileUpload() || File is larger than 5MB');
+
+            throw new \Exception('File is larger than 5MB');
+        }
+
+        if (!$model) {
+            \Log::error('UploadedFile::handleFileUpload() || Model is missing');
+
+            throw new \Exception('Model is missing');
+        }
+
+        try {
+            \DB::beginTransaction();
+
+            // Store the file inside server
+            $modelType = $model->getMorphClass();
+            $modelId = $model->id;
+
+            $pathName = $modelType.'/'.$modelId;
+            $encryptedName = \Str::random(40).'.'.$file->getClientOriginalExtension();  // Encrypting filename
+            $filePath = $pathName.'/'.$encryptedName; // Path where the file will be saved
+            $filePath = str_replace('\\', '/', $filePath); // cleanup any backslash to slash
+
+            // Check if the file is an image
+            if (\Str::startsWith($file->getMimeType(), 'image/')) {
+                // Resize & compress image
+                $image = Image::decodePath($file->getRealPath());
+
+                // Choose the correct encoder based on the file extension
+                $extension = strtolower($file->getClientOriginalExtension());
+                $encoder = match ($extension) {
+                    'jpg', 'jpeg' => new JpegEncoder($imageQualityCompress),  // JPEG compression
+                    'png'         => new PngEncoder(),
+                    'webp'        => new WebpEncoder($imageQualityCompress),  // WebP compression
+                    default       => new JpegEncoder($imageQualityCompress), // Default to JPEG
+                };
+
+                // Encode and store the image
+                \Storage::disk('public')->put($filePath, $image->encode($encoder)->toString());
+            } else {
+                // Store non-image files normally
+                $filePath = $file->storeAs($pathName, $encryptedName, 'public');
+            }
+
+            $upload = new UploadedFile();
+
+            $upload->model_type = $modelType;
+            $upload->model_id = $modelId;
+            $upload->type = $type;
+
+            $upload->filename = $encryptedName;
+            $upload->original_filename = $file->getClientOriginalName();
+            $upload->extension = strtolower($file->getClientOriginalExtension());
+            $safeFilename = $upload::makeUrlSafe(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+            $upload->safe_filename = $safeFilename.'.'.$upload->extension;
+            $upload->path = $filePath;
+            $upload->size = $file->getSize();
+
+            $upload->save();
+
+            \DB::commit();
+        } catch (\Throwable $th) {
+            \DB::rollback();
+            \Log::error('UploadedFile::handleFileUpload() || error saving');
+            \Log::error($th->getMessage());
+
+            throw new \Exception('Error uploading file');
+        }
+    }
+
+    private static function resizeImage(\Illuminate\Http\UploadedFile $file, int $width, int $height): \Illuminate\Http\UploadedFile
+    {
+        // Use the configured driver (config/image.php, GD) instead of requiring Imagick.
+        $image = Image::decodePath($file->getPathname())
+            ->cover($width, $height);
+
+        $tempPath = sys_get_temp_dir().'/'.\Str::uuid().'.'.$file->getClientOriginalExtension();
+        $image->save($tempPath, quality: 100);
+
+        return new \Illuminate\Http\UploadedFile(
+            $tempPath,
+            $file->getClientOriginalName(),
+            $file->getClientMimeType(),
+            0,
+            true
+        );
+    }
+
+    protected static function validateResizeTarget(?array $targetSize): ?array
+    {
+        if (
+            is_array($targetSize) &&
+            count($targetSize) === 2 &&
+            is_int($targetSize[0]) &&
+            is_int($targetSize[1]) &&
+            $targetSize[0] > 0 &&
+            $targetSize[1] > 0
+        ) {
+            return $targetSize;
+        }
+
+        // Invalid size = skip resize, no error thrown
+        return null;
+    }
+
+    private static function makeUrlSafe($string)
+    {
+        // Convert UTF-8 characters to ASCII (fallback to original if conversion fails)
+        $transliterated = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $string);
+        if ($transliterated === false) {
+            $transliterated = $string;
+        }
+
+        // Remove special characters except alphanumerics, spaces, and hyphens
+        $cleaned = preg_replace('/[^a-zA-Z0-9\s-]/u', '', $transliterated);
+
+        // Replace multiple spaces or hyphens with a single hyphen
+        $cleaned = preg_replace('/[\s-]+/', '-', trim($cleaned, " \t\n\r\0\x0B-"));
+
+        // Convert to lowercase
+        return strtolower($cleaned);
+    }
+}
