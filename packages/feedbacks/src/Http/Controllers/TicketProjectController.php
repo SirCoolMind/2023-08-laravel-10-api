@@ -28,7 +28,7 @@ class TicketProjectController extends Controller
             $ticket->projects()->where(fn ($q) => $q->whereNull('project_id')->orWhereNotIn('project_id', $projects->modelKeys()))->delete();
 
             foreach ($projects as $project) {
-                $ticket->projects()->updateOrCreate(['project_id' => $project->id], $project->only(['name', 'type', 'folder', 'subfolder', 'deploy_order']));
+                $ticket->projects()->updateOrCreate(['project_id' => $project->id], $project->only(['name', 'type', 'folder', 'subfolder', 'repository', 'local_path', 'deploy_order']));
             }
 
             $ticket->log(Actor::of($request), 'projects', $projects->pluck('name')->join(', ') ?: null);

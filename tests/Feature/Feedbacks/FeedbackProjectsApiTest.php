@@ -81,6 +81,43 @@ class FeedbackProjectsApiTest extends TestCase
         $this->deleteJson("{$url}/{$web}")->assertNotFound();
     }
 
+    public function test_a_project_points_to_its_github_repository_and_folder_on_the_owners_computer()
+    {
+        $url = self::ADMIN."/websites/{$this->system->id}/projects";
+        $add = fn (array $data) => $this->postJson($url, ['name' => 'Web', 'type' => 'frontend', ...$data]);
+
+        // Any way of writing the address ends up the same, and the folder name comes from the path.
+        $id = $add(['repository' => 'https://user:secret@github.com/Me/Shop.web.git', 'local_path' => '"C:\\Projects\\shop-web\\"'])->assertCreated()
+            ->assertJsonPath('data.repository', 'Me/Shop.web')
+            ->assertJsonPath('data.local_path', 'C:\\Projects\\shop-web')
+            ->assertJsonPath('data.folder', 'shop-web')->json('data.id');
+
+        foreach (['git@github.com:me/shop.git', 'https://github.com/me/shop/tree/main/src', 'me/shop'] as $address) {
+            $this->putJson("{$url}/{$id}", ['name' => 'Web', 'type' => 'frontend', 'repository' => $address, 'local_path' => '/home/me/www/shop/'])->assertOk()
+                ->assertJsonPath('data.repository', 'me/shop')->assertJsonPath('data.folder', 'shop');
+        }
+
+        // A client that doesn't know the new fields leaves them alone; an empty value clears one.
+        $this->putJson("{$url}/{$id}", ['name' => 'Web', 'type' => 'frontend', 'folder' => 'shop'])->assertOk()->assertJsonPath('data.local_path', '/home/me/www/shop');
+        $this->putJson("{$url}/{$id}", ['name' => 'Web', 'type' => 'frontend', 'folder' => 'shop', 'repository' => ''])->assertOk()->assertJsonPath('data.repository', null);
+
+        foreach (['https://gitlab.com/me/shop', 'shop', 'me/..', "me/shop\nx"] as $bad) {
+            $add(['folder' => 'other', 'repository' => $bad])->assertUnprocessable()->assertJsonValidationErrorFor('repository');
+        }
+        foreach (['www/shop', '/home/me/../root', 'C:\\a\\..\\b', "/home/me/a\nb"] as $bad) {
+            $add(['local_path' => $bad])->assertUnprocessable()->assertJsonValidationErrorFor('local_path');
+        }
+        $add(['local_path' => '/home/me/.ssh'])->assertUnprocessable()->assertJsonValidationErrorFor('folder');
+
+        // The ticket keeps the location it started with.
+        [$ticket] = $this->ticketFor([$id]);
+        $this->putJson("{$url}/{$id}", ['name' => 'Web', 'type' => 'frontend', 'local_path' => '/home/me/elsewhere'])->assertOk();
+        $this->getJson($ticket)->assertJsonPath('data.projects.0.local_path', '/home/me/www/shop');
+
+        $this->putJson(self::ADMIN.'/project-folders', ['folders' => [['folder' => 'shop', 'type' => 'frontend', 'repository' => 'me/shop', 'local_path' => '/home/me/www/shop']]])
+            ->assertOk()->assertJsonPath('data.0.repository', 'me/shop')->assertJsonPath('data.0.local_path', '/home/me/www/shop');
+    }
+
     public function test_scanned_folders_are_replaced_and_private()
     {
         $this->putJson(self::ADMIN.'/project-folders', ['folders' => [

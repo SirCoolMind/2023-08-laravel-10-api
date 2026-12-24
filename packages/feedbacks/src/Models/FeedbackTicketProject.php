@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class FeedbackTicketProject extends Model
 {
     protected $fillable = [
-        'ticket_id', 'project_id', 'name', 'type', 'folder', 'subfolder', 'deploy_order', 'branch', 'commit_sha',
-        'test_status', 'test_notes', 'confirmed_sha', 'deployed_at', 'released_at',
+        'ticket_id', 'project_id', 'name', 'type', 'folder', 'subfolder', 'repository', 'local_path', 'deploy_order',
+        'branch', 'commit_sha', 'test_status', 'test_notes', 'confirmed_sha', 'deployed_at', 'released_at',
     ];
 
     protected function casts(): array

@@ -19,7 +19,7 @@ class WebsiteController extends Controller
 
         $records = FeedbackWebsite::ownedBy()
             ->withCount(['feedbacks', 'feedbacks as unread_count' => fn ($q) => $q->whereNull('read_at'), 'feedbacks as open_count' => fn ($q) => $q->whereIn('status', Feedback::OPEN_STATUSES), 'feedbacks as new_count' => fn ($q) => $q->where('status', 'new')])
-            ->with('projects:id,website_id,name,type,folder,subfolder,deploy_order')
+            ->with('projects:id,website_id,name,type,folder,subfolder,repository,deploy_order')
             ->withMax('feedbacks as last_feedback_at', 'created_at')
             ->when($search, fn ($query) => $query->where(fn ($query) => $query
                 ->where('name', 'like', "%{$search}%")

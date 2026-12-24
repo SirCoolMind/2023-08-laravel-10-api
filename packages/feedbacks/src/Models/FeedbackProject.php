@@ -18,7 +18,7 @@ class FeedbackProject extends Model
     /** A relative path below it, each part following the same rule. */
     public const SUBFOLDER_RULE = 'regex:/\A[A-Za-z0-9_][A-Za-z0-9._ -]*(\/[A-Za-z0-9_][A-Za-z0-9._ -]*)*\z/';
 
-    protected $fillable = ['website_id', 'name', 'type', 'folder', 'subfolder', 'stack', 'deploy_order'];
+    protected $fillable = ['website_id', 'name', 'type', 'folder', 'subfolder', 'repository', 'local_path', 'stack', 'deploy_order'];
 
     protected $attributes = ['subfolder' => ''];
 
